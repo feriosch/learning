@@ -18,3 +18,4 @@
   - `assets/spotbug.js`: click the broken line, then see the verified real output and the fix diff. Two per lesson.
   - `index.html` is the course home: every lesson and cheat sheet, plus a review list. `quiz.js` stores first-try misses in localStorage (`samber-mo-course:missed`); a first-try right answer removes it. Tested in Chromium over `file://`; Firefox may keep `file://` storage per page, so the list could look empty there.
 - Use the review list to pick what to revisit before each new lesson.
+- Lessons 0001–0003 upgraded to the 0004/0005 standard: a lab each (coffee stock, warehouse Result, delivery Either), score bars, Either stepper with neutral `.mbox.left/.right`, questions in varied settings, answer positions balanced in blocks of three (generator: scratchpad `upgrade.py`, every snippet run in scratchpad `l5/cc.py`). Teaching examples (users, ports, sockets) kept because the exercises use them.
