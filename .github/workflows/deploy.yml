@@ -1,7 +1,8 @@
 # Deploys main to the Cloud Run service nando-learning, served at learning.nanders.app
 # (nando-server's ADR 0023). Signs in like nando-web, through Workload Identity
-# Federation as the same deploy service account, so there are no JSON keys. The
-# repo variables are the ones nando-web has.
+# Federation as the same deploy service account, so there are no JSON keys, and
+# reads the same repo variables. The one-off setup (service, accounts, domain)
+# is nando-server#333.
 name: Deploy
 
 on:
