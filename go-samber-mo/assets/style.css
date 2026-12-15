@@ -10,7 +10,7 @@ h3 { font-size:1rem; text-transform:uppercase; letter-spacing:.08em; color:var(-
 a { color:var(--accent); }
 code, pre { font:15px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
 :not(pre) > code { background:var(--code); padding:.05em .3em; border-radius:3px; }
-pre { background:var(--code); padding:.9rem 1rem; overflow-x:auto; border-left:3px solid var(--accent); }
+pre { background:var(--code); padding:.9rem 1rem; white-space:pre-wrap; overflow-wrap:anywhere; border-left:3px solid var(--accent); }
 .note { font-size:.85rem; color:var(--muted); border-top:1px solid var(--rule); padding-top:.5rem; }
 .callout { border-left:3px solid var(--rule); padding:.2rem 1rem; margin:1.4rem 0; font-style:italic; }
 .box { border:1px solid var(--rule); padding:1rem 1.2rem; margin:1.5rem 0; }
