@@ -9,7 +9,7 @@ Before changing a course, read its `NOTES.md`: the learner's preferences and pas
 Every lesson and every change to one meets all of these:
 
 - **Verified.** Compile or run every snippet, answer option, lab output, puzzle and railway trace against the pinned version, in a scratch Go module outside the repo (copy the course `go.mod`/`go.sum`; `mo/result` needs testify listed). A wrong option must fail for the exact reason its feedback gives; quote real compiler errors.
-- **Varied.** Each question gets its own setting (bakery, sensor, cinema…). Worked examples may stay on the exercise's domain (users, ports).
+- **Varied.** Each question gets its own setting (bakery, sensor, cinema…). Worked examples may stay on one running example (users, ports).
 - **Interactive.** Score bar (`<p class="score">`) at top and bottom, a warm-up round on earlier lessons (from the second lesson on), at least one lab or stepper, a pipe builder where a pipeline fits, two spot-the-bug puzzles. Usage is in each `assets/*.js` header comment.
 - **Fair quizzes.** Three options of similar length, numbered legends (`<span class="qn">`), a `data-why` on every question. `quiz.js` doesn't shuffle, so spread right answers evenly: shuffle positions within each block of three questions.
 - **Readable code.** Lines under ~70 characters; comments on their own line, because a wrapped trailing comment reads as code. Load `code.js` before `spotbug.js`.
