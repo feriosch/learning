@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<nav class="course"><a href="../index.html">samber/mo course</a> · Reference · taught in <a href="../lessons/0002-result-errors-as-values.html">Lesson 0002</a> · see also <a href="option.html">Option</a></nav>
+<nav class="course"><a href="../index.html">samber/mo course</a> · Reference · taught in <a href="../lessons/0002-result-errors-as-values.html">Lesson 0002</a> and <a href="../lessons/0005-do-and-fold.html">0005</a> · see also <a href="option.html">Option</a></nav>
 <h1>mo.Result[T]</h1>
 <p class="subtitle"><code>(T, error)</code> as one value: Ok or Err. Zero value is <strong>Ok</strong>. (mo v1.17.0, <a href="https://pkg.go.dev/github.com/samber/mo#Result">pkg.go.dev</a>)</p>
 
@@ -65,6 +65,27 @@ timeout("soon")  // Err: time: invalid duration "soon" (original)</pre>
 <pre>func Timeout(s string) (time.Duration, error) {
     return timeout(s).Get()
 }</pre>
+
+<h3>Several steps, plain lines: <code>mo.Do</code></h3>
+<pre>func Split(total, people string) mo.Result[int] {
+    return mo.Do(func() int {
+        t := parse(total).MustGet()   // Err → panic → Do returns that Err
+        p := parse(people).MustGet()
+        return t / p
+    })
+}</pre>
+<ul>
+<li>Catches <em>every</em> panic on this goroutine (divide by zero too), not ones in other goroutines.</li>
+<li>No rollback: put side effects after the last MustGet.</li>
+<li>Option's MustGet fails with just "no such element".</li>
+</ul>
+
+<h3>One value out: <code>mo.Fold</code> (success first)</h3>
+<pre>label := mo.Fold(r,
+    func(c int) string { return fmt.Sprintf("%d°C", c) },
+    func(err error) string { return "n/a: " + err.Error() },
+)</pre>
+<p>Also works on Option (failure gets "no such element") and Either (failure gets Left).</p>
 
 <h3>Watch out</h3>
 <ul>

@@ -18,3 +18,6 @@
   - `assets/spotbug.js`: click the broken line, then see the verified real output and the fix diff. Two per lesson.
   - `index.html` is the course home: every lesson and cheat sheet, plus a review list. `quiz.js` stores first-try misses in localStorage (`samber-mo-course:missed`); a first-try right answer removes it. Tested in Chromium over `file://`; Firefox may keep `file://` storage per page, so the list could look empty there.
 - Use the review list to pick what to revisit before each new lesson.
+- Asked for varied exercises "not around a single example" (after lesson 0004). From 0005 on, every question uses a different setting (shop, game, sensor, bank…); don't reuse the user/port examples. Earlier lessons still lean on users and ports; offered to rework them.
+- quiz.js doesn't shuffle options. gen5 places the right answer with a seeded shuffle; lessons 0001–0004 lean towards "a" (0004: 10 of 19).
+- Lesson 0005 = mo.Do + mo.Fold (verified: Do recovers every panic incl. runtime errors, keeps the error value for errors.Is, no rollback, not across goroutines; Fold is success-first).
