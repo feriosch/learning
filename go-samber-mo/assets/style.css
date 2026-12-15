@@ -2,7 +2,7 @@
 :root { --ink:#1d1d1b; --muted:#6b6b66; --accent:#00758f; --paper:#fffff8; --rule:#ddd8c4; --good:#2e7d32; --bad:#b3261e; --code:#f4f1e6; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font:19px/1.6 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
-main { max-width: 40rem; margin: 3rem auto 5rem; padding: 0 1.25rem; }
+main { max-width: 60rem; margin: 3rem auto 5rem; padding: 0 1.25rem; }
 h1 { font-weight:400; font-size:2.2rem; line-height:1.2; margin:0 0 .3rem; }
 h2 { font-weight:400; font-style:italic; font-size:1.45rem; margin:2.4rem 0 .6rem; }
 h3 { font-size:1rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:1.8rem 0 .4rem; }
@@ -127,9 +127,7 @@ pre.hl .ln { display:block; padding-left:var(--hang); text-indent:calc(-1 * var(
 .tk-kw { color:#6f3fa0; }
 .tk-ty { color:#00758f; }
 .tk-nu { color:#2e7d32; }
-@media (min-width: 72rem) {
-  main > pre { margin-left:-6rem; margin-right:-6rem; }
-}
+
 
 /* ---------- lab (lab.js): pick inputs, see verified output ---------- */
 figure.lab { margin:1.8rem 0; padding:1rem 1.1rem; border:1px solid var(--rule); background:#fffdf3; transition: border-color .3s, box-shadow .3s; }
@@ -208,3 +206,12 @@ figure.spotbug { margin:1.8rem 0; padding:1rem 1.1rem; border:1px solid var(--ru
 .course-list li { margin:.7rem 0; }
 .course-list span { display:block; font-size:.9rem; color:var(--muted); }
 .review-from { font-size:.75rem; margin-left:.4rem; font-style:italic; }
+
+/* Text stays a readable column; diagrams, labs and code use the full width. */
+main > * { max-width: 44rem; margin-left: auto !important; margin-right: auto !important; }   /* beats per-class margin shorthands */
+main > :is(figure, pre) { max-width: none; }
+@media print { main > * { max-width: none; } }
+main > table { display:block; overflow-x:auto; }   /* wide tables scroll on phones instead of the page */
+figure.railway, figure.pl-rail, .sb-code { overflow-x:auto; }   /* long diagrams and code lines scroll inside their box on phones */
+.quiz fieldset { min-width:0; }   /* fieldsets default to min-content width */
+:not(pre) > code { overflow-wrap:anywhere; }
