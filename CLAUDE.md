@@ -29,7 +29,7 @@ Use Playwright (headless Chromium) on every touched page:
 
 ## Hosting
 
-Every merge to `main` deploys the repo as it is to the Cloud Run service `nando-learning` (nando-server's ADR 0023), served at https://learning.nanders.app. Pages must work from any folder depth over HTTP as well as from disk: keep links relative. `deploy/check.sh <url>` checks a running copy; CI runs it on every PR. The one-off GCP setup is nando-server#333.
+Every merge to `main` deploys the repo as it is to the Cloud Run service `nando-learning` (nando-server's ADR 0023), served at https://learning.nanders.app. Pages must work from any folder depth over HTTP as well as from disk: keep links relative. `deploy/check.sh <url>` checks a running copy; CI runs it on every PR (`.github/workflows/info.md`). The one-off GCP setup is nando-server#333.
 
 ## Git
 
