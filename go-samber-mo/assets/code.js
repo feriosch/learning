@@ -23,5 +23,6 @@
     }).join('');
   };
   window.highlightCode = highlight; // for components that write code after page load
+  window.colourGo = colour;          // one line of Go → coloured HTML
   document.querySelectorAll('pre').forEach(highlight);
 })();

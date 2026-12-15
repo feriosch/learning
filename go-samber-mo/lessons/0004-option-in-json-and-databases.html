@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<nav class="course">samber/mo course · Lesson 0004 · <a href="0003-either-and-picking-the-type.html">← 0003 Either</a> · <a href="../reference/option.html">Option cheat sheet</a> · <a href="../reference/result.html">Result</a></nav>
+<nav class="course"><a href="../index.html">samber/mo course</a> · Lesson 0004 · <a href="0003-either-and-picking-the-type.html">← 0003 Either</a> · <a href="../reference/option.html">Option cheat sheet</a> · <a href="../reference/result.html">Result</a></nav>
 
 <h1>Option in real data: JSON and databases</h1>
 <p class="subtitle">One win: put <code>mo.Option</code> in your structs, API payloads and database rows, and know the two places it silently goes wrong.</p>
@@ -203,15 +203,21 @@ err := row.Scan(&amp;nick)</pre></label>
 </form>
 <p class="score"></p>
 
+<h2>Spot the bug</h2>
+<p>Each snippet has one bug. Some don't compile; others compile and quietly do the wrong thing. Everything shown under "what really happens" came from running the code.</p>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;type Account struct {&quot;, &quot;    Owner   string         `json:\&quot;owner\&quot;`&quot;, &quot;    Balance mo.Option[int] `json:\&quot;balance,omitzero\&quot;`&quot;, &quot;}&quot;, &quot;&quot;, &quot;json.Marshal(Account{Owner: \&quot;ana\&quot;, Balance: mo.Some(0)})&quot;], &quot;bug&quot;: [2], &quot;happens&quot;: &quot;{\&quot;owner\&quot;:\&quot;ana\&quot;}   // the balance is gone&quot;, &quot;why&quot;: &quot;omitzero asks IsZero(), and mo says Some(0) is zero too. A real balance of 0 is dropped as if it were missing.&quot;, &quot;fix&quot;: {&quot;from&quot;: [2], &quot;to&quot;: [&quot;Balance mo.Option[int] `json:\&quot;balance\&quot;`   // None \u2192 null, Some(0) \u2192 0&quot;]}}"></figure>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;var nick string&quot;, &quot;err := db.QueryRow(`SELECT nickname FROM users WHERE id = ?`, id).Scan(&amp;nick)&quot;], &quot;bug&quot;: [0], &quot;happens&quot;: &quot;sql: Scan error on column index 0, name \&quot;nickname\&quot;: converting NULL to string is unsupported&quot;, &quot;why&quot;: &quot;A plain string can&#x27;t hold NULL. The query is fine; the destination type is the problem.&quot;, &quot;fix&quot;: {&quot;from&quot;: [0], &quot;to&quot;: [&quot;var nick mo.Option[string]   // NULL \u2192 None&quot;]}}"></figure>
+
 <h2>Read next</h2>
 <p><strong>Primary source:</strong> the <code>MarshalJSON</code>, <code>UnmarshalJSON</code>, <code>IsZero</code>, <code>Scan</code> and <code>Value</code> methods in <a href="https://github.com/samber/mo/blob/main/option.go"><code>option.go</code></a>. The comment above <code>MarshalJSON</code> explains the <code>omitempty</code>/<code>omitzero</code> story in the author's words. For the tag itself, see <a href="https://pkg.go.dev/encoding/json#Marshal"><code>encoding/json</code>'s Marshal docs</a>.</p>
 <p class="callout">Anything unclear? Ask your teacher (Claude): "how would I build a three-state type for PATCH?", "Option or sql.NullString?", or tell me about your project and the next lesson will use its real structs.</p>
 </main>
 <script src="../assets/quiz.js"></script>
+<script src="../assets/code.js"></script>
 <script src="../assets/railway.js"></script>
 <script src="../assets/stepper.js"></script>
 <script src="../assets/lab.js"></script>
+<script src="../assets/spotbug.js"></script>
 <script src="../assets/fx.js"></script>
-<script src="../assets/code.js"></script>
 </body>
 </html>

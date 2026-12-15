@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<nav class="course">samber/mo course · Lesson 0003 · <a href="0002-result-errors-as-values.html">← 0002 Result</a> · <a href="../reference/either.html">Either cheat sheet</a> · <a href="../reference/result.html">Result</a> · <a href="../reference/option.html">Option</a></nav>
+<nav class="course"><a href="../index.html">samber/mo course</a> · Lesson 0003 · <a href="0002-result-errors-as-values.html">← 0002 Result</a> · <a href="../reference/either.html">Either cheat sheet</a> · <a href="../reference/result.html">Result</a> · <a href="../reference/option.html">Option</a></nav>
 
 <h1>Either[L, R], and picking the right type</h1>
 <p class="subtitle">One win: given a function in your project, choose between Option, Result, Either and plain Go, and read the code that each choice leads to.</p>
@@ -250,16 +250,22 @@ return mo.Ok(v)</pre></label>
 </form>
 <p class="score"></p>
 
+<h2>Spot the bug</h2>
+<p>Each snippet has one bug. Some don't compile; others compile and quietly do the wrong thing. Everything shown under "what really happens" came from running the code.</p>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func Addr(t mo.Either[string, int]) mo.Either[string, string] {&quot;, &quot;    return either.MapRight(format)(t)&quot;, &quot;}&quot;], &quot;bug&quot;: [1], &quot;happens&quot;: &quot;compile error: in call to either.MapRight, cannot infer L&quot;, &quot;why&quot;: &quot;format only mentions the Right types (int \u2192 string), so nothing tells Go what L is.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1], &quot;to&quot;: [&quot;return either.MapRight[string](format)(t)&quot;]}}"></figure>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func Listen(t mo.Either[string, int]) string {&quot;, &quot;    path, port := t.Unpack()&quot;, &quot;    if path != \&quot;\&quot; {&quot;, &quot;        return \&quot;unix:\&quot; + path&quot;, &quot;    }&quot;, &quot;    return fmt.Sprintf(\&quot;tcp:%d\&quot;, port)&quot;, &quot;}&quot;], &quot;bug&quot;: [1, 2], &quot;happens&quot;: &quot;Listen(mo.Left[string, int](\&quot;\&quot;)) == \&quot;tcp:0\&quot;&quot;, &quot;why&quot;: &quot;Unpack can&#x27;t tell you which side you have; it guesses from zero values. A Left holding \&quot;\&quot; looks exactly like a Right, so it&#x27;s treated as port 0.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1, 2, 3, 4, 5], &quot;to&quot;: [&quot;if path, ok := t.Left(); ok {&quot;, &quot;    return \&quot;unix:\&quot; + path&quot;, &quot;}&quot;, &quot;return fmt.Sprintf(\&quot;tcp:%d\&quot;, t.MustRight())&quot;]}}"></figure>
+
 <h2>Read next</h2>
 <p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/either.go"><code>either.go</code></a> and <a href="https://github.com/samber/mo/blob/main/either/transforms.go"><code>either/transforms.go</code></a>. Compare the method <code>MapRight</code> with the function <code>MapRight</code>: the difference is a few lines.</p>
 <p class="callout">Anything unclear, or a question you got wrong and don't see why? Ask your teacher (Claude). Also worth asking: "would you use Either for my config, or two Options?"</p>
 <p class="note">Next: <a href="0004-option-in-json-and-databases.html">Lesson 0004 · Option in real data: JSON and databases</a>.</p>
 </main>
 <script src="../assets/quiz.js"></script>
+<script src="../assets/code.js"></script>
 <script src="../assets/railway.js"></script>
 <script src="../assets/stepper.js"></script>
 <script src="../assets/pipelab.js"></script>
+<script src="../assets/spotbug.js"></script>
 <script src="../assets/fx.js"></script>
-<script src="../assets/code.js"></script>
 </body>
 </html>
