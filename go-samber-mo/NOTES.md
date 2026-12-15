@@ -9,3 +9,4 @@
 - Asked good "why" questions (why FlatMap, why the double brackets): enjoys the reasoning behind the API. Keep explaining design choices.
 - Repo only allows squash merges. Work on a branch from main, PR into main.
 - Prefers choosing between code snippets in the HTML over writing code in exercise files (asked at lesson 0003), and wants many questions. From 0003 on: practice = code-choice quizzes (`assets/quiz.js` supports `<pre>` in answers and a first-try score). Verify every snippet: wrong options must fail for the stated reason.
+- Visuals, animations and transitions help a lot (asked after lesson 0003). Every lesson should have at least one interactive diagram: `assets/railway.js` (value travelling through a pipeline; traces must come from running the real code), `assets/stepper.js` (frame-by-frame diagrams, `.mbox` boxes for Option/Result), `assets/fx.js` (scroll reveal). Respect prefers-reduced-motion.

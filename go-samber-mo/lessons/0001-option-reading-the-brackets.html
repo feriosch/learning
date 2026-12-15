@@ -46,6 +46,16 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <tr><th>Transform</th><td>same type: <code>.Map</code>, <code>.FlatMap</code>; new type: <code>option.Map</code>, <code>option.FlatMap</code></td></tr>
 </table>
 
+<h3>See it: Map vs FlatMap, as boxes</h3>
+<p>Think of an Option as a box that is either full (Some) or empty (None). Step through with the arrows.</p>
+<figure class="stepper">
+<div class="frame" data-caption="<code>FindUser(1)</code> gives a full box holding a <code>User</code>."><span class="mbox some" data-t="Some">User{1, …}</span></div>
+<div class="frame" data-caption="<code>u.Nickname</code> is <em>already</em> a box. <code>option.Map</code> wraps whatever your function returns, so you get a box inside a box: <code>Option[Option[string]]</code>."><span class="mbox some" data-t="Some">User{1, …}</span><span class="marrow">option.Map(nickname)</span><span class="mbox some hl" data-t="Some"><span class="mbox some" data-t="Some">"gopher"</span></span></div>
+<div class="frame" data-caption="<code>option.FlatMap</code> runs the same function but doesn't add a box: one flat <code>Option[string]</code>."><span class="mbox some" data-t="Some">User{1, …}</span><span class="marrow">option.FlatMap(nickname)</span><span class="mbox some hl" data-t="Some">"gopher"</span></div>
+<div class="frame" data-caption="<code>len</code> returns a plain <code>int</code>, not a box, so <code>option.Map</code> is right here: <code>Some(6)</code>."><span class="mbox some" data-t="Some">"gopher"</span><span class="marrow">option.Map(len)</span><span class="mbox some hl" data-t="Some">6</span></div>
+<div class="frame" data-caption="With an empty box, neither function ever runs. The empty box just passes through: <code>None</code> in, <code>None</code> out."><span class="mbox none" data-t="None"></span><span class="marrow">option.FlatMap(nickname)</span><span class="mbox none" data-t="None"></span><span class="marrow">option.Map(len)</span><span class="mbox none hl" data-t="None"></span></div>
+</figure>
+
 <h3>Three things that surprise people</h3>
 <ul>
 <li><strong>The zero value is None.</strong> <code>var o mo.Option[string]</code> is absent. A struct field you never set is None, not "Some empty string".</li>
@@ -102,6 +112,10 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <p><code>FindUser</code> gives <code>Option[User]</code>. A <code>User</code>'s <code>Nickname</code> is itself an Option, so going User → nickname needs <code>option.FlatMap</code> (it returns an Option, and you don't want <code>Option[Option[string]]</code>). Then <code>option.Map</code> takes string → int.</p></details>
 </div>
 
+<h3>See your solution run</h3>
+<p>This is <code>NicknameLength</code> as a pipeline. Pick a user and watch where the value leaves the track.</p>
+<figure class="railway" data-config="{&quot;top&quot;: &quot;Some&quot;, &quot;bottom&quot;: &quot;None&quot;, &quot;steps&quot;: [&quot;FindUser(id)&quot;, &quot;option.FlatMap(nickname)&quot;, &quot;option.Map(len)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;id = 1&quot;, &quot;trace&quot;: [&quot;Some(User 1)&quot;, &quot;Some(\&quot;gopher\&quot;)&quot;, &quot;Some(6)&quot;]}, {&quot;label&quot;: &quot;id = 2 (no nickname)&quot;, &quot;trace&quot;: [&quot;Some(User 2)&quot;, {&quot;b&quot;: &quot;None&quot;}]}, {&quot;label&quot;: &quot;id = 99 (unknown)&quot;, &quot;trace&quot;: [{&quot;b&quot;: &quot;None&quot;}]}]}"></figure>
+
 <h2>5 · Read next</h2>
 <p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/option.go"><code>option.go</code> in samber/mo</a>. It's short and readable; skim the methods you used today. Then the official <a href="https://go.dev/doc/tutorial/generics">generics tutorial</a> if the brackets still feel foreign.</p>
 
@@ -110,5 +124,8 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <p class="note">Next: <a href="0002-result-errors-as-values.html">Lesson 0002 · Result[T]: errors as values</a>. See also: <a href="../reference/option.html">Option cheat sheet</a>.</p>
 </main>
 <script src="../assets/quiz.js"></script>
+<script src="../assets/railway.js"></script>
+<script src="../assets/stepper.js"></script>
+<script src="../assets/fx.js"></script>
 </body>
 </html>

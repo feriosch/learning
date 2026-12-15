@@ -71,6 +71,10 @@ tcp  := mo.Right[string](8080)                 // Right: give L, R is inferred</
 <li><strong><code>either.MapRight</code> can't infer <code>L</code>.</strong> Your function only mentions the Right types, so you write <code>either.MapRight[string](f)</code>.</li>
 </ul>
 
+<h3>See it: a Left is not a failure</h3>
+<p>Either's two tracks are both legitimate: Right holds the port, Left holds the socket path (<code>"/tmp/app.sock"</code>). <code>MapRight</code> only touches the Right track; a Left passes through untouched, and that's the point, not an error.</p>
+<figure class="railway" data-config="{&quot;top&quot;: &quot;Right&quot;, &quot;bottom&quot;: &quot;Left&quot;, &quot;neutral&quot;: true, &quot;steps&quot;: [&quot;either.MapRight[string](format)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;Right(8080)&quot;, &quot;trace&quot;: [&quot;Right(\&quot;:8080\&quot;)&quot;]}, {&quot;label&quot;: &quot;Left(path)&quot;, &quot;start&quot;: &quot;bottom&quot;, &quot;trace&quot;: []}]}"></figure>
+
 <h3>Converting between the three</h3>
 <table>
 <tr><td>Result → Either</td><td><code>r.ToEither()</code> gives <code>Either[error, T]</code></td></tr>
@@ -248,5 +252,8 @@ return mo.Ok(v)</pre></label>
 <p class="note">Next likely lesson: putting Option, Result and Either together in a small, realistic slice of a project. Tell Claude what your project is, and it'll be that.</p>
 </main>
 <script src="../assets/quiz.js"></script>
+<script src="../assets/railway.js"></script>
+<script src="../assets/stepper.js"></script>
+<script src="../assets/fx.js"></script>
 </body>
 </html>
