@@ -115,3 +115,15 @@ figure.stepper { margin:1.8rem 0; padding:1.2rem 1rem; border:1px solid var(--ru
   .stepper .frame { display:block !important; }
   .fx { opacity:1 !important; transform:none !important; }
 }
+
+/* ---------- code blocks: wider, coloured, soft-wrapped (code.js) ---------- */
+pre.hl { white-space:pre-wrap; }
+pre.hl .ln { display:block; padding-left:var(--hang); text-indent:calc(-1 * var(--hang)); }
+.tk-cm { color:#8a8572; font-style:italic; }
+.tk-st { color:#a3501f; }
+.tk-kw { color:#6f3fa0; }
+.tk-ty { color:#00758f; }
+.tk-nu { color:#2e7d32; }
+@media (min-width: 72rem) {
+  main > pre { margin-left:-6rem; margin-right:-6rem; }
+}
