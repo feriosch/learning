@@ -58,8 +58,80 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <div class="frame" data-caption="With an empty box, neither function ever runs. The empty box just passes through: <code>None</code> in, <code>None</code> out."><span class="mbox none" data-t="None"></span><span class="marrow">option.FlatMap(nickname)</span><span class="mbox none" data-t="None"></span><span class="marrow">option.Map(len)</span><span class="mbox none hl" data-t="None"></span></div>
 </figure>
 
+<h3>Map and Pipe, from the ground up</h3>
+<p><strong>A function becomes a step.</strong> Your functions work on plain values: <code>length</code> is a <code>func(string) int</code>. You can't call it on an <code>Option[string]</code>, because the string might not be there. <code>option.Map(length)</code> wraps it into a <em>step</em>: a function that takes a whole Option and returns one. This is mo's real source, with two comments added (<a href="https://github.com/samber/mo/blob/main/option/transforms.go">transforms.go</a>):</p>
+<pre>func Map[I any, O any](f func(I) O) func(opt mo.Option[I]) mo.Option[O] {
+    return func(opt mo.Option[I]) mo.Option[O] {
+        if val, ok := opt.Get(); ok {
+            return mo.Some(f(val))   // full box: run f, box the result
+        }
+        return mo.None[O]()          // empty box: f never runs
+    }
+}</pre>
+<p><code>option.FlatMap</code> is the same, except it returns <code>f(val)</code> without boxing it again, because <code>f</code> already returns an Option. So the choice depends only on what <em>your</em> function returns:</p>
+<table>
+<tr><th>Your function returns…</th><th>Use</th><th>Example</th></tr>
+<tr><td>a plain value</td><td><code>option.Map(f)</code></td><td><code>length</code>: string → int</td></tr>
+<tr><td>an Option</td><td><code>option.FlatMap(f)</code></td><td><code>nickname</code>: User → Option[string]</td></tr>
+</table>
+
+<p><strong>Chaining steps.</strong> Two steps, called by hand, read inside out:</p>
+<pre>step1 := option.FlatMap(nickname)   // func(Option[User]) Option[string]
+step2 := option.Map(length)         // func(Option[string]) Option[int]
+
+step2(step1(FindUser(id)))          // Some(6)</pre>
+<p><code>option.Pipe2</code> does exactly that, but you read it top to bottom. Its source is just those nested calls (<a href="https://github.com/samber/mo/blob/main/option/pipe.go">pipe.go</a>, body joined onto one line here):</p>
+<pre>func Pipe2[A any, B any, C any](
+    source mo.Option[A],
+    operator1 func(mo.Option[A]) mo.Option[B],
+    operator2 func(mo.Option[B]) mo.Option[C],
+) mo.Option[C] {
+    return operator2(operator1(source))
+}</pre>
+<ul>
+<li><strong>The number counts the steps</strong> after the start value: <code>Pipe2</code> takes two, <code>Pipe3</code> three, up to <code>Pipe10</code>. The <code>result</code> and <code>either</code> packages have the same family.</li>
+<li><strong>The types must line up.</strong> Each step's output (<code>B</code>) is the next step's input. Go works out <code>A</code>, <code>B</code> and <code>C</code> from your steps; when two neighbours disagree, it reports "does not match inferred type". That's the error you'll see in the pipe builder below.</li>
+</ul>
+<p>Step through the types for <code>NicknameLength</code>:</p>
+<figure class="stepper">
+<div class="frame" data-caption="The start value: <code>FindUser(id)</code> is an <code>Option[User]</code>. Go sets <code>A = User</code>."><span class="chip">Option[User]</span></div>
+<div class="frame" data-caption="Step 1 takes an <code>Option[User]</code> and gives an <code>Option[string]</code>, so <code>B = string</code>."><span class="chip">Option[User]</span><span class="marrow">FlatMap(nickname)</span><span class="chip">Option[string]</span></div>
+<div class="frame" data-caption="Step 2 must take exactly <code>Option[string]</code>. <code>Map(length)</code> does, and gives <code>Option[int]</code>: <code>C = int</code>. It compiles."><span class="chip">Option[User]</span><span class="marrow">FlatMap(nickname)</span><span class="chip">Option[string]</span><span class="marrow">Map(length)</span><span class="mbox some hl" data-t="result">Option[int]</span></div>
+<div class="frame" data-caption="With <code>Map(nickname)</code> in step 1 instead, the output is a box in a box. Step 2 still expects <code>Option[string]</code>, so the types don't line up and Go refuses to compile."><span class="chip">Option[User]</span><span class="marrow">Map(nickname)</span><span class="chip">Option[Option[string]]</span><span class="marrow">Map(length)?</span><span class="mbox err" data-t="compile error">does not match</span></div>
+</figure>
+<p>Quick check before you try it:</p>
+<form class="quiz">
+<fieldset data-answer="a" data-why="The start value goes into the first step, and each result goes into the next one. Pipe3 is three nested calls, written top to bottom.">
+<legend><span class="qn">1.</span> A ferry app writes <code>option.Pipe3(start, a, b, c)</code>. That's the same as…</legend>
+<label><input type="radio" name="q1" value="a"> <pre>c(b(a(start)))</pre></label>
+<label><input type="radio" name="q1" value="b"> <pre>a(b(c(start)))</pre></label>
+<label><input type="radio" name="q1" value="c"> <pre>start(a)(b)(c)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The number counts the steps after the start value. mo has Pipe1 up to Pipe10.">
+<legend><span class="qn">2.</span> A garden planner has a start value and then four steps. Which function chains them?</legend>
+<label><input type="radio" name="q2" value="a"> <pre>option.Pipe5</pre></label>
+<label><input type="radio" name="q2" value="b"> <pre>option.Pipe3</pre></label>
+<label><input type="radio" name="q2" value="c"> <pre>option.Pipe4</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="option.Map turns your func(int) string into a step that takes a whole Option and returns one. Nothing runs until you call the step.">
+<legend><span class="qn">3.</span> What does <code>option.Map(strconv.Itoa)</code> return, before you give it an Option?</legend>
+<label><input type="radio" name="q3" value="a"> <pre>mo.Option[string]</pre></label>
+<label><input type="radio" name="q3" value="b"> <pre>func(mo.Option[int]) mo.Option[string]</pre></label>
+<label><input type="radio" name="q3" value="c"> <pre>a compile error</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="ToUpper&#x27;s step expects an Option[string], but it receives an Option[Book]. Go reports &quot;does not match inferred type&quot; before anything runs.">
+<legend><span class="qn">4.</span> A bookshop pipes <code>FindBook(isbn)</code>, an <code>Option[Book]</code>, straight into <code>option.Map(strings.ToUpper)</code>. What happens?</legend>
+<label><input type="radio" name="q4" value="a"> It doesn&#x27;t compile</label>
+<label><input type="radio" name="q4" value="b"> ToUpper is skipped</label>
+<label><input type="radio" name="q4" value="c"> You get None at runtime</label>
+<div class="fb"></div></fieldset>
+</form>
+
 <h3>Try it: flip the switches</h3>
-<p>Each step can be <code>option.Map</code> or <code>option.FlatMap</code>. Flip them and see which pipelines compile; when one does, run users through it. Every result here came from the real Go compiler.</p>
+<p>Now build <code>NicknameLength</code> yourself. Each step can be <code>option.Map</code> or <code>option.FlatMap</code>. Flip them and see which pipelines compile; when one does, run users through it. Every result here came from the real Go compiler.</p>
 <figure class="pipelab" data-config="{&quot;slots&quot;: [{&quot;label&quot;: &quot;step 1: User \u2192 nickname&quot;, &quot;options&quot;: [&quot;option.Map(nickname)&quot;, &quot;option.FlatMap(nickname)&quot;]}, {&quot;label&quot;: &quot;step 2: nickname \u2192 length&quot;, &quot;options&quot;: [&quot;option.Map(length)&quot;, &quot;option.FlatMap(length)&quot;]}], &quot;combos&quot;: {&quot;0|0&quot;: {&quot;ok&quot;: false, &quot;code&quot;: &quot;option.Pipe2(\n    FindUser(id),\n    option.Map(nickname),\n    option.Map(length),\n)&quot;, &quot;error&quot;: &quot;in call to option.Pipe2, type func(opt mo.Option[string]) mo.Option[int] of option.Map(length) does not match inferred type func(mo.Option[mo.Option[string]]) mo.Option[C] for func(mo.Option[B]) mo.Option[C]&quot;, &quot;why&quot;: [&quot;nickname already returns an Option, so option.Map wraps it again: Option[Option[string]]. Use FlatMap.&quot;]}, &quot;0|1&quot;: {&quot;ok&quot;: false, &quot;code&quot;: &quot;option.Pipe2(\n    FindUser(id),\n    option.Map(nickname),\n    option.FlatMap(length),\n)&quot;, &quot;error&quot;: &quot;in call to option.FlatMap, type func(s string) int of length does not match inferred type func(string) mo.Option[O] for func(I) mo.Option[O]&quot;, &quot;why&quot;: [&quot;nickname already returns an Option, so option.Map wraps it again: Option[Option[string]]. Use FlatMap.&quot;, &quot;length returns a plain int, not an Option, so FlatMap has nothing to flatten. Use Map.&quot;]}, &quot;1|0&quot;: {&quot;ok&quot;: true, &quot;code&quot;: &quot;option.Pipe2(\n    FindUser(id),\n    option.FlatMap(nickname),\n    option.Map(length),\n)&quot;, &quot;railway&quot;: {&quot;top&quot;: &quot;Some&quot;, &quot;bottom&quot;: &quot;None&quot;, &quot;neutral&quot;: false, &quot;steps&quot;: [&quot;FindUser(id)&quot;, &quot;option.FlatMap(nickname)&quot;, &quot;option.Map(length)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;id = 1&quot;, &quot;trace&quot;: [&quot;Some(User 1)&quot;, &quot;Some(\&quot;gopher\&quot;)&quot;, &quot;Some(6)&quot;]}, {&quot;label&quot;: &quot;id = 2 (no nickname)&quot;, &quot;trace&quot;: [&quot;Some(User 2)&quot;, {&quot;b&quot;: &quot;None&quot;}]}, {&quot;label&quot;: &quot;id = 99 (unknown)&quot;, &quot;trace&quot;: [{&quot;b&quot;: &quot;None&quot;}]}]}}, &quot;1|1&quot;: {&quot;ok&quot;: false, &quot;code&quot;: &quot;option.Pipe2(\n    FindUser(id),\n    option.FlatMap(nickname),\n    option.FlatMap(length),\n)&quot;, &quot;error&quot;: &quot;in call to option.FlatMap, type func(s string) int of length does not match inferred type func(string) mo.Option[O] for func(I) mo.Option[O]&quot;, &quot;why&quot;: [&quot;length returns a plain int, not an Option, so FlatMap has nothing to flatten. Use Map.&quot;]}}}"></figure>
 
 <h3>Try it: build from a map lookup</h3>
@@ -79,141 +151,141 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <h3>Round 1 · The basics</h3>
 <form class="quiz">
 <fieldset data-answer="b" data-why="None has no argument, so Go has nothing to infer T from; write mo.None[int]().">
-<legend><span class="qn">1.</span> Why does <code>mo.None()</code> alone fail to compile?</legend>
-<label><input type="radio" name="q1" value="a"> Option is an interface</label>
-<label><input type="radio" name="q1" value="b"> Nothing to infer from</label>
-<label><input type="radio" name="q1" value="c"> None requires an argument</label>
+<legend><span class="qn">5.</span> Why does <code>mo.None()</code> alone fail to compile?</legend>
+<label><input type="radio" name="q5" value="a"> Option is an interface</label>
+<label><input type="radio" name="q5" value="b"> Nothing to infer from</label>
+<label><input type="radio" name="q5" value="c"> None requires an argument</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="Option is a struct whose isPresent field defaults to false.">
-<legend><span class="qn">2.</span> What is <code>var o mo.Option[string]</code>?</legend>
-<label><input type="radio" name="q2" value="a"> A nil pointer value</label>
-<label><input type="radio" name="q2" value="b"> Some of empty string</label>
-<label><input type="radio" name="q2" value="c"> A None option value</label>
+<legend><span class="qn">6.</span> What is <code>var o mo.Option[string]</code>?</legend>
+<label><input type="radio" name="q6" value="a"> A nil pointer value</label>
+<label><input type="radio" name="q6" value="b"> Some of empty string</label>
+<label><input type="radio" name="q6" value="c"> A None option value</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="The mapper returned (8, false); false means None.">
-<legend><span class="qn">3.</span> <code>mo.Some(4).Map(func(v int) (int, bool) { return v*2, v &gt; 10 })</code> gives?</legend>
-<label><input type="radio" name="q3" value="a"> None, because false returned</label>
-<label><input type="radio" name="q3" value="b"> Some(8), bool is ignored</label>
-<label><input type="radio" name="q3" value="c"> Some(4), mapping skipped</label>
+<legend><span class="qn">7.</span> <code>mo.Some(4).Map(func(v int) (int, bool) { return v*2, v &gt; 10 })</code> gives?</legend>
+<label><input type="radio" name="q7" value="a"> None, because false returned</label>
+<label><input type="radio" name="q7" value="b"> Some(8), bool is ignored</label>
+<label><input type="radio" name="q7" value="c"> Some(4), mapping skipped</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="A method may only use its receiver&#x27;s type parameters, so it cannot introduce the output type O.">
-<legend><span class="qn">4.</span> Why is cross-type mapping a package function, <code>option.Map</code>, not a method?</legend>
-<label><input type="radio" name="q4" value="a"> Packages hide the receiver type</label>
-<label><input type="radio" name="q4" value="b"> Methods are slower than functions</label>
-<label><input type="radio" name="q4" value="c"> Methods can&#x27;t declare type parameters</label>
+<legend><span class="qn">8.</span> Why is cross-type mapping a package function, <code>option.Map</code>, not a method?</legend>
+<label><input type="radio" name="q8" value="a"> Packages hide the receiver type</label>
+<label><input type="radio" name="q8" value="b"> Methods are slower than functions</label>
+<label><input type="radio" name="q8" value="c"> Methods can&#x27;t declare type parameters</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="Some(0) is present; OrElse only falls back on None. (EmptyableToOption is the one that treats 0 as missing.)">
-<legend><span class="qn">5.</span> <code>mo.Some(0).OrElse(9)</code> returns?</legend>
-<label><input type="radio" name="q5" value="a"> 0, value is present</label>
-<label><input type="radio" name="q5" value="b"> 9, zero means absent</label>
-<label><input type="radio" name="q5" value="c"> panics, zero is invalid</label>
+<legend><span class="qn">9.</span> <code>mo.Some(0).OrElse(9)</code> returns?</legend>
+<label><input type="radio" name="q9" value="a"> 0, value is present</label>
+<label><input type="radio" name="q9" value="b"> 9, zero means absent</label>
+<label><input type="radio" name="q9" value="c"> panics, zero is invalid</label>
 <div class="fb"></div></fieldset>
 </form>
 <h3>Round 2 · Build it</h3>
 <form class="quiz">
 <fieldset data-answer="b" data-why="Only the map&#x27;s ok knows whether the key exists. A map index in a call gives only the value, and EmptyableToOption turns 0 into None.">
-<legend><span class="qn">6.</span> A bakery stores loyalty points in a map, and 0 points is a real balance. Which keeps 0 as Some(0) and an unknown customer as None?</legend>
-<label><input type="radio" name="q6" value="a"> <pre>mo.TupleToOption(points[name])</pre></label>
-<label><input type="radio" name="q6" value="b"> <pre>pts, ok := points[name]
+<legend><span class="qn">10.</span> A bakery stores loyalty points in a map, and 0 points is a real balance. Which keeps 0 as Some(0) and an unknown customer as None?</legend>
+<label><input type="radio" name="q10" value="a"> <pre>mo.TupleToOption(points[name])</pre></label>
+<label><input type="radio" name="q10" value="b"> <pre>pts, ok := points[name]
 mo.TupleToOption(pts, ok)</pre></label>
-<label><input type="radio" name="q6" value="c"> <pre>mo.EmptyableToOption(points[name])</pre></label>
+<label><input type="radio" name="q10" value="c"> <pre>mo.EmptyableToOption(points[name])</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="PointerToOption turns nil into None. *reading panics with a nil pointer dereference, and TupleToOption(reading, true) builds an Option[*float64], the wrong type.">
-<legend><span class="qn">7.</span> A weather station gives <code>reading *float64</code>, which is nil when the sensor is off. Which builds an <code>Option[float64]</code> safely?</legend>
-<label><input type="radio" name="q7" value="a"> <pre>mo.PointerToOption(reading)</pre></label>
-<label><input type="radio" name="q7" value="b"> <pre>mo.Some(*reading)</pre></label>
-<label><input type="radio" name="q7" value="c"> <pre>mo.TupleToOption(reading, true)</pre></label>
+<legend><span class="qn">11.</span> A weather station gives <code>reading *float64</code>, which is nil when the sensor is off. Which builds an <code>Option[float64]</code> safely?</legend>
+<label><input type="radio" name="q11" value="a"> <pre>mo.PointerToOption(reading)</pre></label>
+<label><input type="radio" name="q11" value="b"> <pre>mo.Some(*reading)</pre></label>
+<label><input type="radio" name="q11" value="c"> <pre>mo.TupleToOption(reading, true)</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="Some never inspects its value. An empty string inside Some is still present.">
-<legend><span class="qn">8.</span> A forum post has <code>title := mo.Some(&quot;&quot;)</code>. What is <code>title.IsPresent()</code>?</legend>
-<label><input type="radio" name="q8" value="a"> false: empty strings are absent</label>
-<label><input type="radio" name="q8" value="b"> it doesn&#x27;t compile at all</label>
-<label><input type="radio" name="q8" value="c"> true: Some is always present</label>
+<legend><span class="qn">12.</span> A forum post has <code>title := mo.Some(&quot;&quot;)</code>. What is <code>title.IsPresent()</code>?</legend>
+<label><input type="radio" name="q12" value="a"> false: empty strings are absent</label>
+<label><input type="radio" name="q12" value="b"> it doesn&#x27;t compile at all</label>
+<label><input type="radio" name="q12" value="c"> true: Some is always present</label>
 <div class="fb"></div></fieldset>
 </form>
 <h3>Round 3 · Read it</h3>
 <form class="quiz">
 <fieldset data-answer="b" data-why="OrEmpty returns T&#x27;s zero value on None. For a string that&#x27;s &quot;&quot;.">
-<legend><span class="qn">9.</span> A ticket app has <code>seat := mo.None[string]()</code>. What is <code>seat.OrEmpty()</code>?</legend>
-<label><input type="radio" name="q9" value="a"> <pre>a panic</pre></label>
-<label><input type="radio" name="q9" value="b"> <pre>&quot;&quot;</pre></label>
-<label><input type="radio" name="q9" value="c"> <pre>&quot;None&quot;</pre></label>
+<legend><span class="qn">13.</span> A ticket app has <code>seat := mo.None[string]()</code>. What is <code>seat.OrEmpty()</code>?</legend>
+<label><input type="radio" name="q13" value="a"> <pre>a panic</pre></label>
+<label><input type="radio" name="q13" value="b"> <pre>&quot;&quot;</pre></label>
+<label><input type="radio" name="q13" value="c"> <pre>&quot;None&quot;</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="MustGet is for when you&#x27;re certain. On None it panics with mo&#x27;s &quot;no such element&quot; error.">
-<legend><span class="qn">10.</span> A music player calls <code>track.MustGet()</code> and <code>track</code> is None. What happens?</legend>
-<label><input type="radio" name="q10" value="a"> it panics: no such element</label>
-<label><input type="radio" name="q10" value="b"> it returns the zero value</label>
-<label><input type="radio" name="q10" value="c"> it returns false as well</label>
+<legend><span class="qn">14.</span> A music player calls <code>track.MustGet()</code> and <code>track</code> is None. What happens?</legend>
+<label><input type="radio" name="q14" value="a"> it panics: no such element</label>
+<label><input type="radio" name="q14" value="b"> it returns the zero value</label>
+<label><input type="radio" name="q14" value="c"> it returns false as well</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="Get gives back the plain (T, bool) pair: the value and whether it was there.">
-<legend><span class="qn">11.</span> A to-do app runs <code>v, ok := mo.Some(&quot;buy milk&quot;).Get()</code>. What are v and ok?</legend>
-<label><input type="radio" name="q11" value="a"> <pre>&quot;buy milk&quot;, nil</pre></label>
-<label><input type="radio" name="q11" value="b"> <pre>&quot;&quot;, false</pre></label>
-<label><input type="radio" name="q11" value="c"> <pre>&quot;buy milk&quot;, true</pre></label>
+<legend><span class="qn">15.</span> A to-do app runs <code>v, ok := mo.Some(&quot;buy milk&quot;).Get()</code>. What are v and ok?</legend>
+<label><input type="radio" name="q15" value="a"> <pre>&quot;buy milk&quot;, nil</pre></label>
+<label><input type="radio" name="q15" value="b"> <pre>&quot;&quot;, false</pre></label>
+<label><input type="radio" name="q15" value="c"> <pre>&quot;buy milk&quot;, true</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="b" data-why="The zero value of an Option is None, so a field you never set is absent.">
-<legend><span class="qn">12.</span> A recipe struct has <code>Garnish mo.Option[string]</code>, never set. What is <code>r.Garnish.IsAbsent()</code>?</legend>
-<label><input type="radio" name="q12" value="a"> it panics</label>
-<label><input type="radio" name="q12" value="b"> true</label>
-<label><input type="radio" name="q12" value="c"> false</label>
+<legend><span class="qn">16.</span> A recipe struct has <code>Garnish mo.Option[string]</code>, never set. What is <code>r.Garnish.IsAbsent()</code>?</legend>
+<label><input type="radio" name="q16" value="a"> it panics</label>
+<label><input type="radio" name="q16" value="b"> true</label>
+<label><input type="radio" name="q16" value="c"> false</label>
 <div class="fb"></div></fieldset>
 </form>
 <h3>Round 4 · Transform it</h3>
 <form class="quiz">
 <fieldset data-answer="b" data-why="float64 to string changes the type, so only the package function can do it. The methods want func(float64) (float64, bool) and func(float64) float64.">
-<legend><span class="qn">13.</span> A shipping app has <code>weight := mo.Some(2.5)</code> and wants <code>Some(&quot;2.5 kg&quot;)</code>. Which compiles?</legend>
-<label><input type="radio" name="q13" value="a"> <pre>weight.MapValue(func(w float64) string {
+<legend><span class="qn">17.</span> A shipping app has <code>weight := mo.Some(2.5)</code> and wants <code>Some(&quot;2.5 kg&quot;)</code>. Which compiles?</legend>
+<label><input type="radio" name="q17" value="a"> <pre>weight.MapValue(func(w float64) string {
     return fmt.Sprintf(&quot;%.1f kg&quot;, w)
 })</pre></label>
-<label><input type="radio" name="q13" value="b"> <pre>option.Map(func(w float64) string {
+<label><input type="radio" name="q17" value="b"> <pre>option.Map(func(w float64) string {
     return fmt.Sprintf(&quot;%.1f kg&quot;, w)
 })(weight)</pre></label>
-<label><input type="radio" name="q13" value="c"> <pre>weight.Map(func(w float64) string {
+<label><input type="radio" name="q17" value="c"> <pre>weight.Map(func(w float64) string {
     return fmt.Sprintf(&quot;%.1f kg&quot;, w)
 })</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="The step already returns an Option, so FlatMap. Map compiles but nests: Option[Option[string]]. The method FlatMap must return Option[Pet].">
-<legend><span class="qn">14.</span> A pet shelter has <code>FindPet(id) mo.Option[Pet]</code>, and <code>Pet.Microchip</code> is an <code>mo.Option[string]</code>. Which gives an <code>Option[string]</code>?</legend>
-<label><input type="radio" name="q14" value="a"> <pre>option.Map(func(p Pet) mo.Option[string] {
+<legend><span class="qn">18.</span> A pet shelter has <code>FindPet(id) mo.Option[Pet]</code>, and <code>Pet.Microchip</code> is an <code>mo.Option[string]</code>. Which gives an <code>Option[string]</code>?</legend>
+<label><input type="radio" name="q18" value="a"> <pre>option.Map(func(p Pet) mo.Option[string] {
     return p.Microchip
 })(FindPet(id))</pre></label>
-<label><input type="radio" name="q14" value="b"> <pre>FindPet(id).FlatMap(func(p Pet) mo.Option[string] {
+<label><input type="radio" name="q18" value="b"> <pre>FindPet(id).FlatMap(func(p Pet) mo.Option[string] {
     return p.Microchip
 })</pre></label>
-<label><input type="radio" name="q14" value="c"> <pre>option.FlatMap(func(p Pet) mo.Option[string] {
+<label><input type="radio" name="q18" value="c"> <pre>option.FlatMap(func(p Pet) mo.Option[string] {
     return p.Microchip
 })(FindPet(id))</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="MapValue takes a plain func(T) T and keeps the result in Some: 30°C is 86°F.">
-<legend><span class="qn">15.</span> A thermometer converts <code>mo.Some(30)</code> with <code>.MapValue(func(c int) int { return c*9/5 + 32 })</code>. Result?</legend>
-<label><input type="radio" name="q15" value="a"> Some(86)</label>
-<label><input type="radio" name="q15" value="b"> Some(30)</label>
-<label><input type="radio" name="q15" value="c"> None</label>
+<legend><span class="qn">19.</span> A thermometer converts <code>mo.Some(30)</code> with <code>.MapValue(func(c int) int { return c*9/5 + 32 })</code>. Result?</legend>
+<label><input type="radio" name="q19" value="a"> Some(86)</label>
+<label><input type="radio" name="q19" value="b"> Some(30)</label>
+<label><input type="radio" name="q19" value="c"> None</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="FlatMap&#x27;s function decides: it returned None, and FlatMap doesn&#x27;t wrap it again.">
-<legend><span class="qn">16.</span> A cinema checks <code>mo.Some(17).FlatMap(adult)</code>, where <code>adult</code> returns None under 18. Result?</legend>
-<label><input type="radio" name="q16" value="a"> Some(17)</label>
-<label><input type="radio" name="q16" value="b"> Some(false)</label>
-<label><input type="radio" name="q16" value="c"> None</label>
+<legend><span class="qn">20.</span> A cinema checks <code>mo.Some(17).FlatMap(adult)</code>, where <code>adult</code> returns None under 18. Result?</legend>
+<label><input type="radio" name="q20" value="a"> Some(17)</label>
+<label><input type="radio" name="q20" value="b"> Some(false)</label>
+<label><input type="radio" name="q20" value="c"> None</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="None passes straight through every Map. The function never runs.">
-<legend><span class="qn">17.</span> An airport app has <code>gate := mo.None[string]()</code>. How many times does <code>strings.ToUpper</code> run in <code>option.Map(strings.ToUpper)(gate)</code>?</legend>
-<label><input type="radio" name="q17" value="a"> zero times</label>
-<label><input type="radio" name="q17" value="b"> once, on &quot;&quot;</label>
-<label><input type="radio" name="q17" value="c"> once, then panics</label>
+<legend><span class="qn">21.</span> An airport app has <code>gate := mo.None[string]()</code>. How many times does <code>strings.ToUpper</code> run in <code>option.Map(strings.ToUpper)(gate)</code>?</legend>
+<label><input type="radio" name="q21" value="a"> zero times</label>
+<label><input type="radio" name="q21" value="b"> once, on &quot;&quot;</label>
+<label><input type="radio" name="q21" value="c"> once, then panics</label>
 <div class="fb"></div></fieldset>
 </form>
 <p class="score"></p>
