@@ -22,3 +22,4 @@
 - Asked for varied exercises "not around a single example" (after lesson 0004). From 0005 on, every question uses a different setting (shop, game, sensor, bank…); don't reuse the user/port examples. Earlier lessons still lean on users and ports; offered to rework them.
 - quiz.js doesn't shuffle options. gen5 places the right answer with a seeded shuffle; 0001–0003 are now balanced too; only 0004 still leans towards "a" (10 of 19).
 - Lesson 0005 = mo.Do + mo.Fold (verified: Do recovers every panic incl. runtime errors, keeps the error value for errors.Is, no rollback, not across goroutines; Fold is success-first).
+- Seeing `Pipe2` used before it was explained was confusing (asked after the layout change). Explain every new function or syntax before a lesson, lab or pipe builder uses it: what it is, mo's real source when it's short, and a quick check. Lesson 0001 now has "Map and Pipe, from the ground up" as the model.
