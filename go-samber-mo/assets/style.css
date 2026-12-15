@@ -152,3 +152,19 @@ figure.lab.danger { border-color:var(--bad); box-shadow:0 0 0 3px rgba(179,38,30
 .chip.db::before { content:"DB "; font:600 10px system-ui,sans-serif; color:var(--muted); }
 .chip.null { color:var(--muted); font-style:italic; }
 @media print { .lab-picker button:not(.on) { display:none; } }
+
+/* ---------- pipe builder (pipelab.js) ---------- */
+figure.pipelab { margin:1.8rem 0; padding:1rem 1.1rem; border:1px solid var(--rule); background:#fffdf3; transition: border-color .3s, box-shadow .3s; }
+figure.pipelab.broken { border-color:var(--bad); box-shadow:0 0 0 3px rgba(179,38,30,.12); }
+figure.pipelab.danger { border-color:#b7791f; box-shadow:0 0 0 3px rgba(183,121,31,.15); }
+.pl-code { margin:.8rem 0 .6rem; }
+.pl-status { font-size:.92rem; padding:.55rem .8rem; border-radius:6px; }
+.pl-status.in { animation: fb-in .35s ease-out; }
+.pl-status.good { background:#e5f1e5; color:var(--good); }
+.pl-status.bad { background:#f8e1df; color:var(--bad); }
+.broken .pl-status.bad { animation: shake .4s ease-in-out; }
+.pl-status.warn { background:#fbf0dc; color:#8a5a12; }
+.pl-status ul { margin:.4rem 0 0; padding-left:1.2rem; color:var(--ink); }
+.pl-err { display:block; margin-top:.35rem; font-size:12.5px; white-space:pre-wrap; background:rgba(255,255,255,.6) !important; padding:.35rem .5rem !important; }
+figure.pl-rail { margin:.9rem 0 0; padding:.8rem 0 0; border:none; border-top:1px dashed var(--rule); background:none; }
+.pl-progress { font-size:.78rem; color:var(--muted); font-style:italic; margin:.6rem 0 0; }
