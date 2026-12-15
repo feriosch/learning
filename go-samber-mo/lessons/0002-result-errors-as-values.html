@@ -85,6 +85,8 @@ func timeout(s string) mo.Result[time.Duration] {
 timeout("5s")    // Ok(5s)
 timeout("-2s")   // Err: must be positive, got -2s
 timeout("soon")  // Err: time: invalid duration "soon" (original)</pre>
+<p>Run it. Watch where each input leaves the Ok track, and which error survives to the end:</p>
+<figure class="railway" data-config="{&quot;top&quot;: &quot;Ok&quot;, &quot;bottom&quot;: &quot;Err&quot;, &quot;steps&quot;: [&quot;TupleToResult(ParseDuration(s))&quot;, &quot;.FlatMap(positive)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;s = \&quot;5s\&quot;&quot;, &quot;trace&quot;: [&quot;Ok(5s)&quot;, &quot;Ok(5s)&quot;]}, {&quot;label&quot;: &quot;s = \&quot;-2s\&quot;&quot;, &quot;trace&quot;: [&quot;Ok(-2s)&quot;, {&quot;b&quot;: &quot;Err(must be positive, got -2s)&quot;}]}, {&quot;label&quot;: &quot;s = \&quot;soon\&quot;&quot;, &quot;trace&quot;: [{&quot;b&quot;: &quot;Err(time: invalid duration \&quot;soon\&quot;)&quot;}]}]}"></figure>
 <p>Two things to notice:</p>
 <ul>
 <li><strong>The method <code>.FlatMap</code> works here.</strong> <code>positive</code> goes Duration → Duration, the <em>same</em> type, so no type parameter is needed. You only need the <code>result</code> package when the type changes.</li>
@@ -153,5 +155,8 @@ go test -run TestListenAddr ./exercises/0002-result/</pre>
 <p class="note">Next: <a href="0003-either-and-picking-the-type.html">Lesson 0003 · Either[L, R], and picking the right type</a>.</p>
 </main>
 <script src="../assets/quiz.js"></script>
+<script src="../assets/railway.js"></script>
+<script src="../assets/stepper.js"></script>
+<script src="../assets/fx.js"></script>
 </body>
 </html>
