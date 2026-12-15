@@ -44,6 +44,64 @@
 option.FlatMap(func(I) mo.Option[O])(opt)
 option.Pipe3(opt, step1, step2, step3)  // chain steps</pre>
 <p class="note">Why functions, not methods: Go methods cannot declare their own type parameters.</p>
+
+<h3>The step shape</h3>
+<p><code>option.Map(f)</code> doesn't run anything: it returns a <em>step</em>, a <code>func(Option[I]) Option[O]</code>. First brackets: what to do. Second brackets: what to do it to. Rule: <strong>FlatMap when the step can fail, Map when it can't.</strong></p>
+
+<h3>Example: one step, reused</h3>
+<pre>upper := option.Map(strings.ToUpper)
+upper(mo.Some("go"))       // Some("GO")
+upper(mo.None[string]())   // None, ToUpper never runs</pre>
+
+<h3>Example: config port (each step may fail)</h3>
+<pre>func lookup(key string) mo.Option[string] {
+    v, ok := env[key]
+    return mo.TupleToOption(v, ok)
+}
+func parseInt(s string) mo.Option[int] {
+    n, err := strconv.Atoi(s)
+    return mo.TupleToOption(n, err == nil)
+}
+func validPort(p int) mo.Option[int] {
+    return mo.TupleToOption(p, p &gt; 0 &amp;&amp; p &lt; 65536)
+}
+
+func addr(key string) string {
+    return option.Pipe3(
+        lookup(key),
+        option.FlatMap(parseInt),  // can fail
+        option.FlatMap(validPort), // can fail
+        option.Map(func(p int) string {
+            return fmt.Sprintf(":%d", p) // can't fail
+        }),
+    ).OrElse(":3000")
+}
+// env = {"PORT": "8080", "BAD": "eighty"}
+addr("PORT")     // ":8080"
+addr("BAD")      // ":3000" (parseInt: None, rest skipped)
+addr("MISSING")  // ":3000" (lookup: None)</pre>
+
+<h3>Example: named steps</h3>
+<pre>var trimmed  = option.Map(strings.TrimSpace)
+var nonEmpty = option.FlatMap(func(s string) mo.Option[string] {
+    return mo.TupleToOption(s, s != "")
+})
+var greeting = option.Map(func(s string) string {
+    return "hi " + s
+})
+
+greet := func(in mo.Option[string]) string {
+    return option.Pipe3(in, trimmed, nonEmpty, greeting).
+        OrElse("hi stranger")
+}
+greet(mo.Some("  ana "))    // "hi ana"
+greet(mo.Some("   "))       // "hi stranger" (nonEmpty: None)
+greet(mo.None[string]())    // "hi stranger"</pre>
+
+<h3>Example: without Pipe (reads inside-out)</h3>
+<pre>greeting(nonEmpty(trimmed(mo.Some("  bo "))))   // Some("hi bo")
+// Pipe3(x, a, b, c) is exactly c(b(a(x)))</pre>
+<p class="note">All examples run as Go example tests against mo v1.17.0.</p>
 </main>
 </body>
 </html>
