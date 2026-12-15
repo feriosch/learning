@@ -17,7 +17,6 @@ Every topic is a small, self-contained course built with Claude Code's `/mattpoc
 | `index.html` | Course home: every lesson and cheat sheet, plus a list of questions I got wrong, to review |
 | `lessons/` | Numbered HTML lessons with quizzes, diagrams and hands-on labs |
 | `reference/` | Cheat sheets to keep open while working |
-| `exercises/` | Hands-on practice, when the topic has any (for Go: `go test ./exercises/...`) |
 | `MISSION.md` | Why I'm learning this and what success looks like |
 | `RESOURCES.md` | The trusted sources lessons are checked against |
 | `NOTES.md` | How I learn best, and decisions made along the way |

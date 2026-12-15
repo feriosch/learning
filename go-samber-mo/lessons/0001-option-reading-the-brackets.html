@@ -290,17 +290,8 @@ mo.TupleToOption(pts, ok)</pre></label>
 </form>
 <p class="score"></p>
 
-<h2>4 · Do it: the exercise</h2>
-<div class="box">
-<p>Open <code>exercises/0001-option/users.go</code> and replace the three <code>panic("TODO")</code>s. Then, from the <code>go-samber-mo</code> folder:</p>
-<pre>go test ./exercises/0001-option/</pre>
-<p>Green tests are your feedback. Each function practises one move: <strong>build</strong> from <code>(v, ok)</code>, <strong>unwrap</strong> with a fallback, <strong>transform</strong> across types.</p>
-<details><summary>Stuck on NicknameLength?</summary>
-<p><code>FindUser</code> gives <code>Option[User]</code>. A <code>User</code>'s <code>Nickname</code> is itself an Option, so going User → nickname needs <code>option.FlatMap</code> (it returns an Option, and you don't want <code>Option[Option[string]]</code>). Then <code>option.Map</code> takes string → int.</p></details>
-</div>
-
-<h3>See your solution run</h3>
-<p>This is <code>NicknameLength</code> as a pipeline. Pick a user and watch where the value leaves the track.</p>
+<h2>4 · See it run</h2>
+<p>This is <code>NicknameLength</code> from the pipe builder above, run for real. Pick a user and watch where the value leaves the track.</p>
 <figure class="railway" data-config="{&quot;top&quot;: &quot;Some&quot;, &quot;bottom&quot;: &quot;None&quot;, &quot;steps&quot;: [&quot;FindUser(id)&quot;, &quot;option.FlatMap(nickname)&quot;, &quot;option.Map(len)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;id = 1&quot;, &quot;trace&quot;: [&quot;Some(User 1)&quot;, &quot;Some(\&quot;gopher\&quot;)&quot;, &quot;Some(6)&quot;]}, {&quot;label&quot;: &quot;id = 2 (no nickname)&quot;, &quot;trace&quot;: [&quot;Some(User 2)&quot;, {&quot;b&quot;: &quot;None&quot;}]}, {&quot;label&quot;: &quot;id = 99 (unknown)&quot;, &quot;trace&quot;: [{&quot;b&quot;: &quot;None&quot;}]}]}"></figure>
 
 <h2>Spot the bug</h2>
@@ -311,7 +302,7 @@ mo.TupleToOption(pts, ok)</pre></label>
 <h2>5 · Read next</h2>
 <p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/option.go"><code>option.go</code> in samber/mo</a>. It's short and readable; skim the methods you used today. Then the official <a href="https://go.dev/doc/tutorial/generics">generics tutorial</a> if the brackets still feel foreign.</p>
 
-<p class="callout">Anything unclear? Ask your teacher (Claude) a follow-up: "why does FlatMap exist?", "when would I not use Option?", or paste your exercise attempt for review.</p>
+<p class="callout">Anything unclear? Ask your teacher (Claude) a follow-up: "why does FlatMap exist?", "when would I not use Option?", or "what would this look like in my project?"</p>
 
 <p class="note">Next: <a href="0002-result-errors-as-values.html">Lesson 0002 · Result[T]: errors as values</a>. See also: <a href="../reference/option.html">Option cheat sheet</a>.</p>
 </main>
