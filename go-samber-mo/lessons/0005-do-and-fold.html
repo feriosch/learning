@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0005 · Do and Fold: straight-line code, one exit</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course"><a href="../index.html">samber/mo course</a> · Lesson 0005 · <a href="0004-option-in-json-and-databases.html">← 0004 JSON and databases</a> · <a href="../reference/result.html">Result cheat sheet</a></nav>
+
+<h1>Do and Fold: straight-line code, one exit</h1>
+<p class="subtitle">One win: write several fallible steps as plain lines with <code>mo.Do</code>, and turn any Result, Option or Either into one final value with <code>mo.Fold</code>.</p>
+<p>Pipes are great when each step only needs the previous value. Real code often needs <em>several</em> earlier values at once, and at the end you need to leave mo with one answer: a message, a status code, a label. That's what these two functions are for. Each question uses a different setting, so you see the same idea in many shapes. Everything below was run against mo v1.17.0 and Go 1.24.</p>
+<p class="score"></p>
+
+<h2>Round 1 · Warm-up from lessons 0001–0004</h2>
+<p>From memory first.</p>
+<form class="quiz">
+<fieldset data-answer="a" data-why="Map never runs on None, so there is nothing to divide. You get None back.">
+<legend><span class="qn">1.</span> A fitness tracker has no reading yet: <code>steps := mo.None[int]()</code>. What is <code>option.Map(func(s int) int { return s / 1000 })(steps)</code>?</legend>
+<label><input type="radio" name="q1" value="a"> None</label>
+<label><input type="radio" name="q1" value="b"> Some(0)</label>
+<label><input type="radio" name="q1" value="c"> a panic</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The zero Result is Ok(0) (lesson 0002). Unlike Option, the zero value claims success.">
+<legend><span class="qn">2.</span> A recipe app declares <code>var servings mo.Result[int]</code> and never sets it. What does <code>servings.Get()</code> return?</legend>
+<label><input type="radio" name="q2" value="a"> <pre>0, error</pre></label>
+<label><input type="radio" name="q2" value="b"> <pre>panic</pre></label>
+<label><input type="radio" name="q2" value="c"> <pre>0, nil</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Left can&#x27;t see R from its argument, so Go reports &quot;cannot infer R&quot;. You write both type arguments.">
+<legend><span class="qn">3.</span> A chess app models a move as a resignation (string) or a square number (int). Which compiles?</legend>
+<label><input type="radio" name="q3" value="a"> <pre>mo.Left[string](&quot;resign&quot;)</pre></label>
+<label><input type="radio" name="q3" value="b"> <pre>mo.Left[string, int](&quot;resign&quot;)</pre></label>
+<label><input type="radio" name="q3" value="c"> <pre>mo.Left(&quot;resign&quot;)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="null and a missing field both decode to None (lesson 0004).">
+<legend><span class="qn">4.</span> A plant-care API receives <code>{&quot;last_watered&quot;:null}</code>. The field is <code>mo.Option[string]</code>. What is it after json.Unmarshal?</legend>
+<label><input type="radio" name="q4" value="a"> Some(&quot;null&quot;)</label>
+<label><input type="radio" name="q4" value="b"> None</label>
+<label><input type="radio" name="q4" value="c"> Some(&quot;&quot;)</label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>1 · <code>mo.Do</code>: write the happy path, get a Result</h2>
+<p><code>mo.Do(func() T)</code> runs your function and returns <code>Result[T]</code>. Inside it, you call <code>.MustGet()</code> on each Result or Option. When one fails, <code>MustGet</code> panics, and <code>Do</code> recovers that panic as an Err (<a href="https://github.com/samber/mo/blob/main/do.go">source: about ten lines</a>). Step through:</p>
+<figure class="stepper">
+<div class="frame" data-caption="Inside <code>mo.Do</code>, <code>MustGet</code> on an Ok just hands you the plain value."><span class="mbox" data-t="Ok">120</span><span class="marrow">.MustGet()</span><span class="chip">t = 120</span></div>
+<div class="frame" data-caption="On an Err, <code>MustGet</code> panics with that exact error."><span class="mbox err" data-t="Err">parsing "four"</span><span class="marrow">.MustGet()</span><span class="chip">panic(err)</span></div>
+<div class="frame" data-caption="The panic skips every line below it. The division never runs."><span class="chip">panic(err)</span><span class="marrow">skips</span><span class="chip"><s>return t / p</s></span></div>
+<div class="frame" data-caption="<code>Do</code> has a deferred <code>recover()</code>. It catches the panic and wraps the error as an Err."><span class="chip">panic(err)</span><span class="marrow">recover()</span><span class="mbox err" data-t="Err">parsing "four"</span></div>
+<div class="frame" data-caption="The caller just gets a Result. It can't tell <code>Do</code> was used instead of FlatMap."><span class="mbox err" data-t="Err">parsing "four"</span><span class="marrow">.Get()</span><span class="chip">0, strconv.Atoi: parsing "four": invalid syntax</span></div>
+</figure>
+<p>Now try it: a bill-splitting helper. Pick the inputs. A red border marks a trap.</p>
+<figure class="lab" data-config="{&quot;pickers&quot;: [{&quot;label&quot;: &quot;total&quot;, &quot;options&quot;: [&quot;\&quot;120\&quot;&quot;, &quot;\&quot;120\u20ac\&quot;&quot;]}, {&quot;label&quot;: &quot;people&quot;, &quot;options&quot;: [&quot;\&quot;4\&quot;&quot;, &quot;\&quot;0\&quot;&quot;, &quot;\&quot;four\&quot;&quot;]}], &quot;code&quot;: &quot;// parse(s) is mo.TupleToResult(strconv.Atoi(s))\nfunc Split(total, people string) mo.Result[int] {\n    return mo.Do(func() int {\n        t := parse(total).MustGet()\n        p := parse(people).MustGet()\n        return t / p\n    })\n}\n\nSplit({0}, {1})&quot;, &quot;out&quot;: {&quot;0|0&quot;: &quot;Ok(30)&quot;, &quot;0|1&quot;: &quot;Err(runtime error: integer divide by zero)&quot;, &quot;0|2&quot;: &quot;Err(strconv.Atoi: parsing \&quot;four\&quot;: invalid syntax)&quot;, &quot;1|0&quot;: &quot;Err(strconv.Atoi: parsing \&quot;120\u20ac\&quot;: invalid syntax)&quot;, &quot;1|1&quot;: &quot;Err(strconv.Atoi: parsing \&quot;120\u20ac\&quot;: invalid syntax)&quot;, &quot;1|2&quot;: &quot;Err(strconv.Atoi: parsing \&quot;120\u20ac\&quot;: invalid syntax)&quot;}, &quot;warn&quot;: {&quot;0|1&quot;: &quot;A bug, disguised as a normal error. Dividing by zero panics, and Do catches every panic, not only the ones MustGet raises. Check p &gt; 0 yourself.&quot;, &quot;1|2&quot;: &quot;Both inputs are bad, but you only hear about the first. Like FlatMap, Do stops at the first Err.&quot;}}"></figure>
+<h3>What to remember</h3>
+<ul>
+<li><strong>First failure wins</strong>, exactly like FlatMap. <code>errors.Is</code> still works: it's the same error value.</li>
+<li><strong>Do catches every panic</strong>, not just MustGet's: divide by zero, index out of range, nil map. Real bugs come back as ordinary Errs.</li>
+<li><strong>No rollback.</strong> Lines before the panic already ran. Read everything first, then do side effects.</li>
+<li><strong>Only this goroutine.</strong> A panic in a goroutine you start inside Do still crashes the program.</li>
+<li><strong>Option's MustGet says only "no such element".</strong> Use a Result when the reason matters.</li>
+</ul>
+
+<h2>Round 2 · Do</h2>
+<form class="quiz">
+<fieldset data-answer="c" data-why="Do always returns a Result. When nothing panics, you get Ok of whatever the function returned.">
+<legend><span class="qn">5.</span> A weather app runs <code>mo.Do(func() int { return mo.Ok(19).MustGet() + 1 })</code>. What comes back?</legend>
+<label><input type="radio" name="q5" value="a"> 20</label>
+<label><input type="radio" name="q5" value="b"> Ok(19)</label>
+<label><input type="radio" name="q5" value="c"> Ok(20)</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Do takes func() T. Two return values don&#x27;t fit (&quot;cannot infer T&quot;). Returning a Result compiles, but gives a nested Result[Result[int]] whose outside is always Ok.">
+<legend><span class="qn">6.</span> A banking helper parses an amount with strconv.Atoi. Which call compiles?</legend>
+<label><input type="radio" name="q6" value="a"> <pre>mo.Do(func() (int, error) {
+    return strconv.Atoi(s)
+})</pre></label>
+<label><input type="radio" name="q6" value="b"> <pre>mo.Do(func() int {
+    return mo.TupleToResult(strconv.Atoi(s)).MustGet()
+})</pre></label>
+<label><input type="radio" name="q6" value="c"> <pre>mo.Do(func() mo.Result[int] {
+    return mo.TupleToResult(strconv.Atoi(s))
+})</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="MustGet panics with the Err&#x27;s own error value, and Do puts that same value back into an Err. Wrapped errors (%w) still match too.">
+<legend><span class="qn">7.</span> A music app's lookup fails with <code>ErrNotFound</code>, and you call <code>.MustGet()</code> on it inside Do. Is <code>errors.Is(err, ErrNotFound)</code> true afterwards?</legend>
+<label><input type="radio" name="q7" value="a"> No: Do returns a nil error</label>
+<label><input type="radio" name="q7" value="b"> Yes: the same error comes out</label>
+<label><input type="radio" name="q7" value="c"> No: Do makes a new error</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Option&#x27;s MustGet panics with mo&#x27;s generic &quot;no such element&quot; error. Your context is lost, so prefer a Result with your own message when the reason matters.">
+<legend><span class="qn">8.</span> A parking app calls <code>FindSpot(level).MustGet()</code> inside Do, and FindSpot returns <code>mo.None[int]()</code>. What does Do return?</legend>
+<label><input type="radio" name="q8" value="a"> <pre>Ok(0)</pre></label>
+<label><input type="radio" name="q8" value="b"> <pre>Err(no such element)</pre></label>
+<label><input type="radio" name="q8" value="c"> <pre>Err(level not found)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Do recovers every panic, runtime errors included: Err(runtime error: index out of range [5] with length 3). The bug now looks like a normal failure.">
+<legend><span class="qn">9.</span> A game reads <code>slots[5]</code> inside Do, but <code>slots</code> has only 3 items. What happens?</legend>
+<label><input type="radio" name="q9" value="a"> Do returns Ok(&quot;&quot;)</label>
+<label><input type="radio" name="q9" value="b"> Do returns an Err</label>
+<label><input type="radio" name="q9" value="c"> the program crashes</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="Do only stops the lines after the panic. Whatever ran before it already happened. Do the risky reads first, side effects last.">
+<legend><span class="qn">10.</span> A newsletter job sends the email first, then calls MustGet on the unsubscribe link, which is an Err. After Do returns, was the email sent?</legend>
+<label><input type="radio" name="q10" value="a"> No, Do rolls it back</label>
+<label><input type="radio" name="q10" value="b"> No, Do runs nothing</label>
+<label><input type="radio" name="q10" value="c"> Yes, it was already sent</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="recover() only catches panics on its own goroutine. The program dies with &quot;panic: thumbnail failed&quot;.">
+<legend><span class="qn">11.</span> A photo app starts a goroutine inside Do, and that goroutine panics. What happens?</legend>
+<label><input type="radio" name="q11" value="a"> Do returns an Err</label>
+<label><input type="radio" name="q11" value="b"> the goroutine just stops</label>
+<label><input type="radio" name="q11" value="c"> the whole program crashes</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="A panic value that isn&#x27;t an error gets turned into one with errors.New(fmt.Sprint(value)).">
+<legend><span class="qn">12.</span> A shop calls <code>panic(&quot;out of stock&quot;)</code> inside Do. What is the result?</legend>
+<label><input type="radio" name="q12" value="a"> <pre>Err(out of stock)</pre></label>
+<label><input type="radio" name="q12" value="b"> <pre>Err(panic: out of stock)</pre></label>
+<label><input type="radio" name="q12" value="c"> <pre>a crash: not an error</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>2 · <code>mo.Fold</code>: one value out, both cases handled</h2>
+<p><code>mo.Fold(x, onSuccess, onFailure)</code> calls exactly one of the two functions and returns what it returns, of any type you like (<a href="https://github.com/samber/mo/blob/main/fold.go">source</a>). It works on Result, Option and Either. <strong>Success comes first</strong>, even though Either puts Left first. Pick a sensor reading:</p>
+<figure class="lab" data-config="{&quot;pickers&quot;: [{&quot;label&quot;: &quot;reading&quot;, &quot;options&quot;: [&quot;mo.Ok(21)&quot;, &quot;mo.Errf[int](\&quot;sensor offline\&quot;)&quot;, &quot;mo.Some(21)&quot;, &quot;mo.None[int]()&quot;, &quot;mo.Right[error](21)&quot;, &quot;mo.Left[error, int](errors.New(\&quot;calibrating\&quot;))&quot;]}], &quot;code&quot;: &quot;show := func(c int) string { return fmt.Sprintf(\&quot;%d\u00b0C\&quot;, c) }\nfail := func(err error) string { return \&quot;n/a: \&quot; + err.Error() }\n\nmo.Fold({0}, show, fail)&quot;, &quot;out&quot;: {&quot;0&quot;: &quot;\&quot;21\u00b0C\&quot;&quot;, &quot;1&quot;: &quot;\&quot;n/a: sensor offline\&quot;&quot;, &quot;2&quot;: &quot;\&quot;21\u00b0C\&quot;&quot;, &quot;3&quot;: &quot;\&quot;n/a: no such element\&quot;&quot;, &quot;4&quot;: &quot;\&quot;21\u00b0C\&quot;&quot;, &quot;5&quot;: &quot;\&quot;n/a: calibrating\&quot;&quot;}, &quot;warn&quot;: {&quot;3&quot;: &quot;None has no reason, so Fold hands your failure function mo&#x27;s generic \&quot;no such element\&quot; error.&quot;}}"></figure>
+<pre>func Status(r mo.Result[Booking]) int {
+    return mo.Fold(r,
+        func(b Booking) int { return http.StatusCreated },
+        func(err error) int { return http.StatusConflict },
+    )
+}</pre>
+<p class="note">Fold is a function, not a method, because Go methods can't introduce a new type parameter (R) (lesson 0001). Go infers the types from your two function literals.</p>
+
+<h2>Round 3 · Fold</h2>
+<form class="quiz">
+<fieldset data-answer="a" data-why="Success comes first, failure second. Swapped, Go says the error func &quot;does not match inferred type func(int) R&quot;. There is no Fold method, only the function.">
+<legend><span class="qn">13.</span> A thermostat shows a Result[int] reading. Which call compiles?</legend>
+<label><input type="radio" name="q13" value="a"> <pre>mo.Fold(r, onTemp, onErr)</pre></label>
+<label><input type="radio" name="q13" value="b"> <pre>r.Fold(onTemp, onErr)</pre></label>
+<label><input type="radio" name="q13" value="c"> <pre>mo.Fold(r, onErr, onTemp)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Match keeps you inside Result[int]: both functions return (int, error). Fold can return any type R.">
+<legend><span class="qn">14.</span> An invoice tool wants a <code>string</code> from a <code>mo.Result[int]</code>. Why not <code>r.Match(...)</code>?</legend>
+<label><input type="radio" name="q14" value="a"> Match runs both functions</label>
+<label><input type="radio" name="q14" value="b"> Match must return (int, error)</label>
+<label><input type="radio" name="q14" value="c"> Match only works on Option</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Fold treats Left as the &quot;failure&quot; side, even when Left isn&#x27;t an error. The second function gets it: &quot;waitlist: Ana&quot;.">
+<legend><span class="qn">15.</span> A concert app has <code>t mo.Either[string, int]</code>: a waitlist name or a seat number. In <code>mo.Fold(t, onSeat, onName)</code>, which function gets the name?</legend>
+<label><input type="radio" name="q15" value="a"> onName, the second one</label>
+<label><input type="radio" name="q15" value="b"> onSeat, the first one</label>
+<label><input type="radio" name="q15" value="c"> neither: Left is skipped</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The zero Result is Ok(0), so Fold calls the success function with 0. The zero-value trap from lesson 0002 follows you here.">
+<legend><span class="qn">16.</span> A sensor has never reported: <code>var r mo.Result[int]</code>. What does <code>mo.Fold(r, show, fail)</code> print?</legend>
+<label><input type="radio" name="q16" value="a"> <pre>&quot;n/a: &lt;nil&gt;&quot;</pre></label>
+<label><input type="radio" name="q16" value="b"> <pre>panic</pre></label>
+<label><input type="radio" name="q16" value="c"> <pre>&quot;0°C&quot;</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Fold always passes something to the failure function. For Option it&#x27;s the &quot;no such element&quot; error, so func() doesn&#x27;t match.">
+<legend><span class="qn">17.</span> A library app folds an <code>mo.Option[time.Time]</code> due date. What must the failure function look like?</legend>
+<label><input type="radio" name="q17" value="a"> <pre>func() string</pre></label>
+<label><input type="radio" name="q17" value="b"> <pre>func(err error) string</pre></label>
+<label><input type="radio" name="q17" value="c"> <pre>func(t time.Time) string</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>3 · Which tool, when</h2>
+<ul>
+<li><strong>Each step needs only the previous value:</strong> a pipe (<code>result.Pipe3</code>, FlatMap).</li>
+<li><strong>Steps need several earlier values:</strong> <code>mo.Do</code> with MustGet.</li>
+<li><strong>Leaving mo with one value of another type:</strong> <code>mo.Fold</code>.</li>
+<li><strong>Leaving mo at an exported function:</strong> <code>.Get()</code>, still <code>(T, error)</code> at the edge.</li>
+<li><strong>When a crash should stay a crash:</strong> keep that code out of Do.</li>
+</ul>
+
+<h2>Round 4 · Choosing</h2>
+<form class="quiz">
+<fieldset data-answer="b" data-why="A pipe hands one value to the next step, so the last step can&#x27;t see the weight any more. Do keeps every earlier value in plain variables.">
+<legend><span class="qn">18.</span> A courier's price needs the parcel's weight, its zone, and both together in the last step. Which reads most simply?</legend>
+<label><input type="radio" name="q18" value="a"> <pre>mo.Fold on the weight</pre></label>
+<label><input type="radio" name="q18" value="b"> <pre>mo.Do with three MustGets</pre></label>
+<label><input type="radio" name="q18" value="c"> <pre>result.Pipe3 of the steps</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Get gives back (T, error). The others return one value: &quot;not enough return values&quot;. This is the boundary rule from lesson 0002.">
+<legend><span class="qn">19.</span> An exported function must stay <code>func Quote(...) (int, error)</code>. Which body compiles?</legend>
+<label><input type="radio" name="q19" value="a"> <pre>return mo.Do(f).Get()</pre></label>
+<label><input type="radio" name="q19" value="b"> <pre>return mo.Do(f)</pre></label>
+<label><input type="radio" name="q19" value="c"> <pre>return mo.Do(f).MustGet()</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="The status is an int, not the Result&#x27;s type, and both branches need handling. That&#x27;s Fold.">
+<legend><span class="qn">20.</span> A flight-booking API turns a Result into an HTTP status code. Which fits?</legend>
+<label><input type="radio" name="q20" value="a"> <pre>mo.Fold(r, toStatus, errStatus)</pre></label>
+<label><input type="radio" name="q20" value="b"> <pre>r.Map(toStatus)</pre></label>
+<label><input type="radio" name="q20" value="c"> <pre>mo.Do(toStatus)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Do recovers every panic. If a crash should stay a crash, keep plain Go or keep the risky indexing outside Do.">
+<legend><span class="qn">21.</span> Tests for a grade calculator should crash loudly on an index bug. Where does Do get in the way?</legend>
+<label><input type="radio" name="q21" value="a"> it turns the crash into an Err</label>
+<label><input type="radio" name="q21" value="b"> it hides Err values</label>
+<label><input type="radio" name="q21" value="c"> it can&#x27;t call MustGet</label>
+<div class="fb"></div></fieldset>
+</form>
+<p class="score"></p>
+
+<h2>Spot the bug</h2>
+<p>Each one compiles. Click the line that causes the wrong answer.</p>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func Checkout(cart *Cart, code string) mo.Result[int] {&quot;, &quot;    return mo.Do(func() int {&quot;, &quot;        cart.Paid = true&quot;, &quot;        discount := FindCoupon(code).MustGet()&quot;, &quot;        return cart.Total - discount&quot;, &quot;    })&quot;, &quot;}&quot;], &quot;bug&quot;: [2], &quot;happens&quot;: &quot;res := Checkout(cart, \&quot;BOGUS\&quot;)   // Err(no such element), but cart.Paid == true&quot;, &quot;why&quot;: &quot;Do stops at the panic, but it can&#x27;t undo what already ran. The cart is marked paid, and the checkout failed.&quot;, &quot;fix&quot;: {&quot;from&quot;: [2, 3], &quot;to&quot;: [&quot;discount := FindCoupon(code).MustGet()&quot;, &quot;cart.Paid = true   // side effects after every MustGet&quot;]}}"></figure>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;// Left: why the item is unavailable. Right: its shelf code.&quot;, &quot;func Label(stock mo.Either[string, string]) string {&quot;, &quot;    return mo.Fold(stock,&quot;, &quot;        func(reason string) string { return \&quot;Unavailable: \&quot; + reason },&quot;, &quot;        func(shelf string) string { return \&quot;Aisle \&quot; + shelf },&quot;, &quot;    )&quot;, &quot;}&quot;], &quot;bug&quot;: [3, 4], &quot;happens&quot;: &quot;Label(mo.Right[string](\&quot;B4\&quot;))   // \&quot;Unavailable: B4\&quot;&quot;, &quot;why&quot;: &quot;Fold takes the success function first. Both sides are strings, so the swapped order still compiles, and every label is backwards.&quot;, &quot;fix&quot;: {&quot;from&quot;: [3, 4], &quot;to&quot;: [&quot;func(shelf string) string { return \&quot;Aisle \&quot; + shelf },&quot;, &quot;func(reason string) string { return \&quot;Unavailable: \&quot; + reason },&quot;]}}"></figure>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/do.go"><code>do.go</code></a> and <a href="https://github.com/samber/mo/blob/main/fold.go"><code>fold.go</code></a>. Together they are about 40 lines, so read all of them. Then read the examples in <a href="https://github.com/samber/mo/blob/main/do_example_test.go"><code>do_example_test.go</code></a> and <a href="https://github.com/samber/mo/blob/main/fold_example_test.go"><code>fold_example_test.go</code></a>. For why a panic in another goroutine can't be recovered, see <a href="https://go.dev/blog/defer-panic-and-recover">Defer, Panic, and Recover</a> on the Go blog.</p>
+<p class="callout">Anything unclear? Ask your teacher (Claude): "is Do just exceptions in disguise?", "Do or a chain of FlatMaps for my case?", or paste a function from your project and we'll rewrite it both ways.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/code.js"></script>
+<script src="../assets/stepper.js"></script>
+<script src="../assets/lab.js"></script>
+<script src="../assets/spotbug.js"></script>
+<script src="../assets/fx.js"></script>
+</body>
+</html>
