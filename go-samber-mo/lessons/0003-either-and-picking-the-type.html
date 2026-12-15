@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0003 · Either[L, R], and picking the right type</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Lesson 0003 · <a href="0002-result-errors-as-values.html">← 0002 Result</a> · <a href="../reference/either.html">Either cheat sheet</a> · <a href="../reference/result.html">Result</a> · <a href="../reference/option.html">Option</a></nav>
+
+<h1>Either[L, R], and picking the right type</h1>
+<p class="subtitle">One win: given a function in your project, choose between Option, Result, Either and plain Go, and read the code that each choice leads to.</p>
+<p>This lesson is all practice: 23 questions in five rounds, most of them asking you to pick the right code snippet. Every snippet was compiled and run against mo v1.17.0: wrong answers fail for the reason the feedback gives.</p>
+<p class="score"></p>
+<h2>Round 1 · Warm-up from lessons 0001 and 0002</h2>
+<p>No peeking. Recall after a gap is what builds long-term memory. Here <code>ParsePort(s string) mo.Result[int]</code> is lesson 0002's, and <code>format := func(p int) string { return fmt.Sprintf(":%d", p) }</code>.</p>
+<form class="quiz">
+<fieldset data-answer="b" data-why="Atoi returns (int, error) and only TupleToResult takes exactly that pair. Ok and Err take one argument, so Go reports &#x27;too many arguments&#x27;.">
+<legend><span class="qn">1.</span> Which <code>ParsePort</code> body compiles <em>and</em> keeps strconv's error?</legend>
+<label><input type="radio" name="q1" value="a"> <pre>return mo.Ok(strconv.Atoi(s))</pre></label>
+<label><input type="radio" name="q1" value="b"> <pre>return mo.TupleToResult(strconv.Atoi(s))</pre></label>
+<label><input type="radio" name="q1" value="c"> <pre>return mo.Err[int](strconv.Atoi(s))</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The method can&#x27;t change string to int. result.Map(ParsePort) nests, giving Result[Result[int]]. ParsePort can fail, so FlatMap; format can&#x27;t, so Map.">
+<legend><span class="qn">2.</span> <code>r</code> is a <code>mo.Result[string]</code> holding "8080". Which gives a <code>Result[string]</code> holding ":8080"?</legend>
+<label><input type="radio" name="q2" value="a"> <pre>r.FlatMap(ParsePort).Map(format)</pre></label>
+<label><input type="radio" name="q2" value="b"> <pre>result.Pipe2(r, result.Map(ParsePort), result.Map(format))</pre></label>
+<label><input type="radio" name="q2" value="c"> <pre>result.Pipe2(r, result.FlatMap(ParsePort), result.Map(format))</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Option&#x27;s zero value is None, but Result&#x27;s zero value is Ok(0). They are opposites, which is why you always use constructors.">
+<legend><span class="qn">3.</span> <code>var o mo.Option[int]</code> and <code>var r mo.Result[int]</code> are…</legend>
+<label><input type="radio" name="q3" value="a"> None and Err(nil)</label>
+<label><input type="radio" name="q3" value="b"> None and Ok(0)</label>
+<label><input type="radio" name="q3" value="c"> Some(0) and Ok(0)</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Err(nil) is an Err, but Get hands back its nil error, so err != nil is false. The third line really is a success: TupleToResult checks the nil.">
+<legend><span class="qn">4.</span> Which line makes a plain-Go caller see success by mistake?</legend>
+<label><input type="radio" name="q4" value="a"> <pre>v, err := mo.Err[int](nil).Get()</pre></label>
+<label><input type="radio" name="q4" value="b"> <pre>v, err := mo.Errf[int](&quot;bad&quot;).Get()</pre></label>
+<label><input type="radio" name="q4" value="c"> <pre>v, err := mo.TupleToResult(0, nil).Get()</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>Either in one screen</h2>
+<p>Option is "a value or nothing". Result is "a value or an error". <strong><code>mo.Either[L, R]</code> is "one of two values, both legitimate"</strong> (<a href="https://github.com/samber/mo/blob/main/either.go">source</a>). Example from a server config: the listen target is a Unix socket <em>path</em> (string) or a TCP <em>port</em> (int).</p>
+<pre>type Target = mo.Either[string, int]   // Left: socket path, Right: port
+
+sock := mo.Left[string, int]("/tmp/app.sock")  // Left needs both types
+tcp  := mo.Right[string](8080)                 // Right: give L, R is inferred</pre>
+<p>By convention, Right is the "main" or "right" case and Left is the alternative. mo follows that: <code>Result.ToEither()</code> puts the error on the Left, giving <code>Either[error, T]</code>.</p>
+
+<h3>Reading it</h3>
+<table>
+<tr><td><code>.IsLeft()</code> / <code>.IsRight()</code></td><td>which side?</td></tr>
+<tr><td><code>.Left()</code> / <code>.Right()</code></td><td><code>(value, ok)</code>: the safe way</td></tr>
+<tr><td><code>.LeftOrElse(x)</code> / <code>.RightOrElse(x)</code></td><td>value or fallback</td></tr>
+<tr><td><code>.MustLeft()</code> / <code>.MustRight()</code></td><td>value or <strong>panic</strong></td></tr>
+<tr><td><code>.Unpack()</code></td><td>both fields; the unused one is a zero value</td></tr>
+<tr><td><code>.Swap()</code></td><td>Left ↔ Right, types included</td></tr>
+</table>
+
+<h3>Three traps</h3>
+<ul>
+<li><strong>The zero value is Right.</strong> <code>var t mo.Either[string, int]</code> is <code>Right(0)</code>, like Result's <code>Ok(0)</code>.</li>
+<li><strong>The method <code>.MapRight</code> is really a FlatMap.</strong> Its function must return a whole <code>Either[L, R]</code>. The package function <code>either.MapRight</code> is a true map, and it can change the type.</li>
+<li><strong><code>either.MapRight</code> can't infer <code>L</code>.</strong> Your function only mentions the Right types, so you write <code>either.MapRight[string](f)</code>.</li>
+</ul>
+
+<h3>Converting between the three</h3>
+<table>
+<tr><td>Result → Either</td><td><code>r.ToEither()</code> gives <code>Either[error, T]</code></td></tr>
+<tr><td>Option → Result</td><td>no helper: <code>Get()</code>, then <code>Ok</code> or an <code>Errf</code> you write</td></tr>
+<tr><td>anything → plain Go</td><td><code>.Get()</code>, <code>.Left()</code>, <code>.Right()</code></td></tr>
+</table>
+<p class="note">All of the above verified against mo v1.17.0.</p>
+<h2>Round 2 · Pick the type</h2>
+<p>Each scenario has one best signature. This is the decision you'll make most often in your project.</p>
+<form class="quiz">
+<fieldset data-answer="a" data-why="Absence is normal and carries no reason: that&#x27;s exactly Option.">
+<legend><span class="qn">5.</span> Look up a feature flag by name. A missing flag just means "off"; nobody needs to know why.</legend>
+<label><input type="radio" name="q5" value="a"> <pre>func Flag(name string) mo.Option[bool]</pre></label>
+<label><input type="radio" name="q5" value="b"> <pre>func Flag(name string) mo.Result[bool]</pre></label>
+<label><input type="radio" name="q5" value="c"> <pre>func Flag(name string) mo.Either[string, bool]</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The reason matters and it&#x27;s a failure: Result. It keeps a real error, so errors.Is and errors.As still work on it.">
+<legend><span class="qn">6.</span> Load a config file. When it fails, the log must say why: missing file, no permission, or bad YAML.</legend>
+<label><input type="radio" name="q6" value="a"> <pre>func Load(path string) mo.Option[Config]</pre></label>
+<label><input type="radio" name="q6" value="b"> <pre>func Load(path string) mo.Either[Config, string]</pre></label>
+<label><input type="radio" name="q6" value="c"> <pre>func Load(path string) mo.Result[Config]</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="Two legitimate shapes, neither a failure: Either. Option would drop the path, and Result would pretend the path is an error.">
+<legend><span class="qn">7.</span> The listen target is either a Unix socket path or a TCP port. Both are valid; neither is an error.</legend>
+<label><input type="radio" name="q7" value="a"> <pre>func Target(s string) mo.Option[int]</pre></label>
+<label><input type="radio" name="q7" value="b"> <pre>func Target(s string) mo.Result[int]</pre></label>
+<label><input type="radio" name="q7" value="c"> <pre>func Target(s string) mo.Either[string, int]</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Lesson 0002&#x27;s boundary rule: use mo inside, return (T, error) at the edges. Other Go code, and the standard library, expect that shape.">
+<legend><span class="qn">8.</span> An exported function that other Go packages call, and which can fail.</legend>
+<label><input type="radio" name="q8" value="a"> <pre>func Load(path string) mo.Result[Config]</pre></label>
+<label><input type="radio" name="q8" value="b"> <pre>func Load(path string) (Config, error)</pre></label>
+<label><input type="radio" name="q8" value="c"> <pre>func Load(path string) mo.Either[error, Config]</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The reason matters, so not Option. Either[int, error] works but is backwards: by convention (and in Result.ToEither) the error sits on the Left. Result says it directly.">
+<legend><span class="qn">9.</span> Parse a user's age. Callers need the reason when it's invalid: "not a number" or "negative".</legend>
+<label><input type="radio" name="q9" value="a"> <pre>func Age(s string) mo.Option[int]</pre></label>
+<label><input type="radio" name="q9" value="b"> <pre>func Age(s string) mo.Either[int, error]</pre></label>
+<label><input type="radio" name="q9" value="c"> <pre>func Age(s string) mo.Result[int]</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+<h2>Round 3 · Build and read an Either</h2>
+<p>From here on, <code>t</code> is a listen target: <code>t mo.Either[string, int]</code>, with a socket path on the Left and a port on the Right.</p>
+<form class="quiz">
+<fieldset data-answer="c" data-why="The argument only tells Go what L is, so R can&#x27;t be inferred and must be written. A partial list fills from the left: Left[int] sets L, and R is still unknown.">
+<legend><span class="qn">10.</span> Which line compiles?</legend>
+<label><input type="radio" name="q10" value="a"> <pre>t := mo.Left(&quot;/tmp/app.sock&quot;)</pre></label>
+<label><input type="radio" name="q10" value="b"> <pre>t := mo.Left[int](&quot;/tmp/app.sock&quot;)</pre></label>
+<label><input type="radio" name="q10" value="c"> <pre>t := mo.Left[string, int](&quot;/tmp/app.sock&quot;)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Right[string] fixes L, and R = int is inferred from 8080. Bare Right can&#x27;t infer L. Right[int] makes an Either[int, int], the wrong type.">
+<legend><span class="qn">11.</span> Which builds port 8080 as an <code>Either[string, int]</code>?</legend>
+<label><input type="radio" name="q11" value="a"> <pre>var t mo.Either[string, int] = mo.Right(8080)</pre></label>
+<label><input type="radio" name="q11" value="b"> <pre>var t mo.Either[string, int] = mo.Right[string](8080)</pre></label>
+<label><input type="radio" name="q11" value="c"> <pre>var t mo.Either[string, int] = mo.Right[int](8080)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="The zero value is Right with R&#x27;s zero value, like Result&#x27;s zero value Ok(0). Always use a constructor.">
+<legend><span class="qn">12.</span> <code>var t mo.Either[string, int]</code> is…</legend>
+<label><input type="radio" name="q12" value="a"> Left holding ""</label>
+<label><input type="radio" name="q12" value="b"> Right holding 0</label>
+<label><input type="radio" name="q12" value="c"> Neither side set</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Left() tells you which side you have, so MustRight is safe after it. Unpack guesses from zero values and turns Left(&quot;&quot;) into tcp:0. MustLeft panics on every Right.">
+<legend><span class="qn">13.</span> Which turns the target into a listen address safely, for every possible value?</legend>
+<label><input type="radio" name="q13" value="a"> <pre>path, port := t.Unpack()
+if path != &quot;&quot; {
+    return &quot;unix:&quot; + path
+}
+return fmt.Sprintf(&quot;tcp:%d&quot;, port)</pre></label>
+<label><input type="radio" name="q13" value="b"> <pre>if path, ok := t.Left(); ok {
+    return &quot;unix:&quot; + path
+}
+return fmt.Sprintf(&quot;tcp:%d&quot;, t.MustRight())</pre></label>
+<label><input type="radio" name="q13" value="c"> <pre>path := t.MustLeft()
+if path != &quot;&quot; {
+    return &quot;unix:&quot; + path
+}
+return fmt.Sprintf(&quot;tcp:%d&quot;, t.MustRight())</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Unpack returns both fields; the unused one holds its zero value. Here both calls look identical, so Unpack can&#x27;t tell you which side you had.">
+<legend><span class="qn">14.</span> <code>mo.Left[string, int](&quot;&quot;).Unpack()</code> and <code>mo.Right[string](0).Unpack()</code> return…</legend>
+<label><input type="radio" name="q14" value="a"> ("", 0) and ("", 0)</label>
+<label><input type="radio" name="q14" value="b"> ("", nil) and (nil, 0)</label>
+<label><input type="radio" name="q14" value="c"> ("", 0) and a panic</label>
+<div class="fb"></div></fieldset>
+</form>
+<h2>Round 4 · Transform and convert</h2>
+<p><code>t</code> is still a <code>mo.Either[string, int]</code>, and <code>format</code> is still <code>func(p int) string</code>.</p>
+<form class="quiz">
+<fieldset data-answer="a" data-why="The method MapRight is a FlatMap in disguise: its function must return a whole Either. The package function either.MapRight is a real map.">
+<legend><span class="qn">15.</span> You want to add 1 to the port. Which one does <strong>not</strong> compile?</legend>
+<label><input type="radio" name="q15" value="a"> <pre>t.MapRight(func(p int) int { return p + 1 })</pre></label>
+<label><input type="radio" name="q15" value="b"> <pre>t.MapRight(func(p int) mo.Either[string, int] {
+    return mo.Right[string](p + 1)
+})</pre></label>
+<label><input type="radio" name="q15" value="c"> <pre>either.MapRight[string](func(p int) int { return p + 1 })(t)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="The function only mentions int (Rin and Rout). L never appears in it, so Go can&#x27;t infer L: write either.MapRight[string](…).">
+<legend><span class="qn">16.</span> Why does <code>either.MapRight(func(p int) int { return p + 1 })(t)</code> fail to compile?</legend>
+<label><input type="radio" name="q16" value="a"> Go can't infer L from your function</label>
+<label><input type="radio" name="q16" value="b"> MapRight only works on Left values</label>
+<label><input type="radio" name="q16" value="c"> Methods can't have type parameters</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The port is on the Right, and the type changes from int to string, so you need the package function. MapLeft would apply format to the path. The method keeps Either[string, int].">
+<legend><span class="qn">17.</span> Turn the port into ":8080" and leave a socket path untouched. Which gives an <code>Either[string, string]</code>?</legend>
+<label><input type="radio" name="q17" value="a"> <pre>either.MapLeft[string](format)(t)</pre></label>
+<label><input type="radio" name="q17" value="b"> <pre>t.MapRight(format)</pre></label>
+<label><input type="radio" name="q17" value="c"> <pre>either.MapRight[string](format)(t)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="ToEither gives Either[error, int]: the error sits on the Left. Right() returns an int, and MustRight panics on this Left.">
+<legend><span class="qn">18.</span> <code>r := mo.Errf[int](&quot;refused&quot;)</code>. Which gets the error back out?</legend>
+<label><input type="radio" name="q18" value="a"> <pre>err, _ := r.ToEither().Left()</pre></label>
+<label><input type="radio" name="q18" value="b"> <pre>err, _ := r.ToEither().Right()</pre></label>
+<label><input type="radio" name="q18" value="c"> <pre>err := r.ToEither().MustRight()</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="mo has no Option-to-Result converter, because Option has no reason to give. You must supply the error yourself. Get returns (int, bool), and a bool is not an error.">
+<legend><span class="qn">19.</span> You have <code>opt mo.Option[int]</code> and need a <code>mo.Result[int]</code>. Which works?</legend>
+<label><input type="radio" name="q19" value="a"> <pre>return mo.TupleToResult(opt.Get())</pre></label>
+<label><input type="radio" name="q19" value="b"> <pre>return opt.ToResult()</pre></label>
+<label><input type="radio" name="q19" value="c"> <pre>v, ok := opt.Get()
+if !ok {
+    return mo.Errf[int](&quot;PORT not set&quot;)
+}
+return mo.Ok(v)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Swap flips the type parameters too. The value &quot;x&quot; moves to the Right of an Either[int, string].">
+<legend><span class="qn">20.</span> What type is <code>mo.Left[string, int](&quot;x&quot;).Swap()</code>?</legend>
+<label><input type="radio" name="q20" value="a"> <pre>mo.Either[string, int]</pre></label>
+<label><input type="radio" name="q20" value="b"> <pre>mo.Either[int, string]</pre></label>
+<label><input type="radio" name="q20" value="c"> <pre>mo.Result[string]</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+<h2>Round 5 · Mixed review</h2>
+<p>Everything so far, shuffled. Mixing topics is harder, and that's the point.</p>
+<form class="quiz">
+<fieldset data-answer="c" data-why="OrEmpty gives &quot;&quot;. MustGet panics on None. OrElse supplies the fallback.">
+<legend><span class="qn">21.</span> A user may have no nickname. Show "anonymous" in that case.</legend>
+<label><input type="radio" name="q21" value="a"> <pre>u.Nickname.OrEmpty()</pre></label>
+<label><input type="radio" name="q21" value="b"> <pre>u.Nickname.MustGet()</pre></label>
+<label><input type="radio" name="q21" value="c"> <pre>u.Nickname.OrElse(&quot;anonymous&quot;)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Map and FlatMap only run on Ok, so an Err passes straight through them. MapErr runs only on Err, and returning a nil error turns it into Ok.">
+<legend><span class="qn">22.</span> <code>r</code> is a failed <code>Result[int]</code>. Which one recovers it to <code>Ok(3000)</code>?</legend>
+<label><input type="radio" name="q22" value="a"> <pre>r.MapErr(func(error) (int, error) { return 3000, nil })</pre></label>
+<label><input type="radio" name="q22" value="b"> <pre>r.Map(func(int) (int, error) { return 3000, nil })</pre></label>
+<label><input type="radio" name="q22" value="c"> <pre>r.FlatMap(func(int) mo.Result[int] { return mo.Ok(3000) })</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Methods can&#x27;t introduce new type parameters, so only a type change needs option., result. or either. functions. The other two keep their types.">
+<legend><span class="qn">23.</span> Which transformation needs a package function instead of a method?</legend>
+<label><input type="radio" name="q23" value="a"> <pre>Option[int] → Option[int]   // double it</pre></label>
+<label><input type="radio" name="q23" value="b"> <pre>Result[string] → Result[int] // parse it</pre></label>
+<label><input type="radio" name="q23" value="c"> <pre>Either[string, int] → Either[string, int] // port+1</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+<p class="score"></p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/either.go"><code>either.go</code></a> and <a href="https://github.com/samber/mo/blob/main/either/transforms.go"><code>either/transforms.go</code></a>. Compare the method <code>MapRight</code> with the function <code>MapRight</code>: the difference is a few lines.</p>
+<p class="callout">Anything unclear, or a question you got wrong and don't see why? Ask your teacher (Claude). Also worth asking: "would you use Either for my config, or two Options?"</p>
+<p class="note">Next likely lesson: putting Option, Result and Either together in a small, realistic slice of a project. Tell Claude what your project is, and it'll be that.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>
