@@ -220,6 +220,10 @@ return mo.Ok(v)</pre></label>
 <label><input type="radio" name="q20" value="c"> <pre>mo.Result[string]</pre></label>
 <div class="fb"></div></fieldset>
 </form>
+<h2>Play · Which MapRight?</h2>
+<p>You want <code>t</code> (a <code>mo.Either[string, int]</code>) turned into an <code>Either[string, string]</code> with the port formatted as <code>":8080"</code>. Try all four ways of writing it.</p>
+<figure class="pipelab" data-config="{&quot;slots&quot;: [{&quot;label&quot;: &quot;transform&quot;, &quot;options&quot;: [&quot;either.MapRight[string](format)&quot;, &quot;either.MapRight(format)&quot;, &quot;either.MapLeft[string](format)&quot;, &quot;t.MapRight(format)&quot;]}], &quot;combos&quot;: {&quot;0&quot;: {&quot;ok&quot;: true, &quot;code&quot;: &quot;out := either.MapRight[string](format)(t)   // want: Either[string, string]&quot;, &quot;railway&quot;: {&quot;top&quot;: &quot;Right&quot;, &quot;bottom&quot;: &quot;Left&quot;, &quot;neutral&quot;: true, &quot;steps&quot;: [&quot;either.MapRight[string](format)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;t = Right(8080)&quot;, &quot;trace&quot;: [&quot;Right(\&quot;:8080\&quot;)&quot;]}, {&quot;label&quot;: &quot;t = Left(\&quot;/tmp/app.sock\&quot;)&quot;, &quot;start&quot;: &quot;bottom&quot;, &quot;trace&quot;: []}]}}, &quot;1&quot;: {&quot;ok&quot;: false, &quot;code&quot;: &quot;out := either.MapRight(format)(t)   // want: Either[string, string]&quot;, &quot;error&quot;: &quot;in call to either.MapRight, cannot infer L&quot;, &quot;why&quot;: [&quot;format only mentions int and string (the Right side), so Go can&#x27;t infer L. Write either.MapRight[string](format).&quot;]}, &quot;2&quot;: {&quot;ok&quot;: false, &quot;code&quot;: &quot;out := either.MapLeft[string](format)(t)   // want: Either[string, string]&quot;, &quot;error&quot;: &quot;in call to either.MapLeft[string], type func(p int) string of format does not match func(string) Lout&quot;, &quot;why&quot;: [&quot;MapLeft transforms the Left side, which holds the socket path (a string), but format takes an int. The port is on the Right.&quot;]}, &quot;3&quot;: {&quot;ok&quot;: false, &quot;code&quot;: &quot;out := t.MapRight(format)   // want: Either[string, string]&quot;, &quot;error&quot;: &quot;cannot use in.MapRight(format) (value of struct type mo.Either[string, int]) as mo.Either[string, string] value in return statement&quot;, &quot;why&quot;: [&quot;The method MapRight is a FlatMap in disguise: its function must return a whole Either[string, int], and it can&#x27;t change the type to Either[string, string].&quot;]}}}"></figure>
+
 <h2>Round 5 · Mixed review</h2>
 <p>Everything so far, shuffled. Mixing topics is harder, and that's the point.</p>
 <form class="quiz">
@@ -254,6 +258,7 @@ return mo.Ok(v)</pre></label>
 <script src="../assets/quiz.js"></script>
 <script src="../assets/railway.js"></script>
 <script src="../assets/stepper.js"></script>
+<script src="../assets/pipelab.js"></script>
 <script src="../assets/fx.js"></script>
 <script src="../assets/code.js"></script>
 </body>

@@ -6,15 +6,17 @@
 // bottom track, and every later step is skipped. Add "neutral": true when the bottom track is a
 // legitimate case (Either's Left) rather than a failure. An input with "start": "bottom" begins on the
 // bottom track (e.g. an Either that is already a Left). Values must come from running the real code.
+// Other components can draw one with window.mountRailway(figure, config); calling it again redraws.
 (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
 
-  document.querySelectorAll('.railway').forEach(fig => {
-    const cfg = JSON.parse(fig.dataset.config);
+  const mount = (fig, cfg) => {
+    if (fig._rwObserver) fig._rwObserver.disconnect();
+    fig.classList.add('railway');
     const n = cfg.steps.length, cols = n + 2;
-    if (cfg.neutral) fig.classList.add('neutral');
+    fig.classList.toggle('neutral', !!cfg.neutral);
     const cells = lane => Array.from({ length: cols }, (_, c) =>
       `<div class="rw-cell rw-c${lane}" style="grid-column:${c + 2};grid-row:${lane}"><i class="rw-dot"></i><span class="rw-v"></span></div>`).join('');
     fig.innerHTML = `
@@ -47,7 +49,8 @@
       token.style.left = d.left - bd.left + d.width / 2 + 'px';
       token.style.top = d.top - bd.top + d.height / 2 + 'px';
     };
-    new ResizeObserver(place).observe(board); // window resizes and values that wrap both move the dots
+    fig._rwObserver = new ResizeObserver(place); // window resizes and values that wrap both move the dots
+    fig._rwObserver.observe(board);
     const move = (col, where, value) => {
       const cell = lane[where][col];
       at = { col, where }; place();
@@ -80,5 +83,7 @@
         : cfg.neutral ? `${inp.label} → ${last}. It's on the ${cfg.bottom} track, so later steps left it untouched.`
         : `${inp.label} → ${last}. It left the top track at ${failedAt}; later steps never ran.`;
     }));
-  });
+  };
+  window.mountRailway = mount;
+  document.querySelectorAll('.railway[data-config]').forEach(fig => mount(fig, JSON.parse(fig.dataset.config)));
 })();

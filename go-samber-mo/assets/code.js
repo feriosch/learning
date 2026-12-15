@@ -14,12 +14,14 @@
     });
     return out + esc(line.slice(last));
   };
-  document.querySelectorAll('pre').forEach(pre => {
+  const highlight = pre => {
     if (pre.querySelector('*')) return; // already contains markup: leave it alone
     pre.classList.add('hl');
     pre.innerHTML = pre.textContent.replace(/\n$/, '').split('\n').map(line => {
       const indent = line.match(/^ */)[0].length + 4;
       return `<span class="ln" style="--hang:${indent}ch">${colour(line) || ' '}</span>`;
     }).join('');
-  });
+  };
+  window.highlightCode = highlight; // for components that write code after page load
+  document.querySelectorAll('pre').forEach(highlight);
 })();
