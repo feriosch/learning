@@ -18,17 +18,17 @@
 <p>No peeking. Recall after a gap is what builds long-term memory. Here <code>ParsePort(s string) mo.Result[int]</code> is lesson 0002's, and <code>format := func(p int) string { return fmt.Sprintf(":%d", p) }</code>.</p>
 <form class="quiz">
 <fieldset data-answer="b" data-why="Atoi returns (int, error) and only TupleToResult takes exactly that pair. Ok and Err take one argument, so Go reports &#x27;too many arguments&#x27;.">
-<legend><span class="qn">1.</span> Which <code>ParsePort</code> body compiles <em>and</em> keeps strconv's error?</legend>
+<legend><span class="qn">1.</span> A shoe-size form parses its input with <code>strconv.Atoi</code>. Which body compiles <em>and</em> keeps strconv's error?</legend>
 <label><input type="radio" name="q1" value="a"> <pre>return mo.Ok(strconv.Atoi(s))</pre></label>
 <label><input type="radio" name="q1" value="b"> <pre>return mo.TupleToResult(strconv.Atoi(s))</pre></label>
 <label><input type="radio" name="q1" value="c"> <pre>return mo.Err[int](strconv.Atoi(s))</pre></label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="c" data-why="The method can&#x27;t change string to int. result.Map(ParsePort) nests, giving Result[Result[int]]. ParsePort can fail, so FlatMap; format can&#x27;t, so Map.">
-<legend><span class="qn">2.</span> <code>r</code> is a <code>mo.Result[string]</code> holding "8080". Which gives a <code>Result[string]</code> holding ":8080"?</legend>
-<label><input type="radio" name="q2" value="a"> <pre>r.FlatMap(ParsePort).Map(format)</pre></label>
-<label><input type="radio" name="q2" value="b"> <pre>result.Pipe2(r, result.Map(ParsePort), result.Map(format))</pre></label>
-<label><input type="radio" name="q2" value="c"> <pre>result.Pipe2(r, result.FlatMap(ParsePort), result.Map(format))</pre></label>
+<fieldset data-answer="c" data-why="The method can&#x27;t change string to int. result.Map(ParseBid) nests, giving Result[Result[int]]. ParseBid can fail, so FlatMap; euro can&#x27;t, so Map.">
+<legend><span class="qn">2.</span> An auction app has <code>r</code>, a <code>mo.Result[string]</code> holding the typed bid "42". <code>ParseBid</code> can fail; <code>euro</code> can't. Which gives a <code>Result[string]</code> holding "€42"?</legend>
+<label><input type="radio" name="q2" value="a"> <pre>r.FlatMap(ParseBid).Map(euro)</pre></label>
+<label><input type="radio" name="q2" value="b"> <pre>result.Pipe2(r, result.Map(ParseBid), result.Map(euro))</pre></label>
+<label><input type="radio" name="q2" value="c"> <pre>result.Pipe2(r, result.FlatMap(ParseBid), result.Map(euro))</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="b" data-why="Option&#x27;s zero value is None, but Result&#x27;s zero value is Ok(0). They are opposites, which is why you always use constructors.">
@@ -82,39 +82,51 @@ tcp  := mo.Right[string](8080)                 // Right: give L, R is inferred</
 <tr><td>anything → plain Go</td><td><code>.Get()</code>, <code>.Left()</code>, <code>.Right()</code></td></tr>
 </table>
 <p class="note">All of the above verified against mo v1.17.0.</p>
+<h3>See it: two sides, neither is failure</h3>
+<p>Left and Right are both normal values, so both boxes get a neutral colour. Step through what the transforms do:</p>
+<figure class="stepper">
+<div class="frame" data-caption="<code>either.MapRight[string](label)</code> on a Right: the function runs on the house number."><span class="mbox right" data-t="Right">12</span><span class="marrow">MapRight(label)</span><span class="mbox right hl" data-t="Right">"No. 12"</span></div>
+<div class="frame" data-caption="On a Left, MapRight doesn't run. The locker code passes through untouched, though the type is now <code>Either[string, string]</code>."><span class="mbox left" data-t="Left">"LOCKER-7"</span><span class="marrow">MapRight(label)</span><span class="mbox left hl" data-t="Left">"LOCKER-7"</span></div>
+<div class="frame" data-caption="<code>.Swap()</code> moves the value to the other side and flips the type: <code>Either[string, int]</code> becomes <code>Either[int, string]</code>."><span class="mbox right" data-t="Right">12</span><span class="marrow">.Swap()</span><span class="mbox left hl" data-t="Left">12</span></div>
+<div class="frame" data-caption="<code>Result.ToEither()</code>: an Err becomes a Left holding the error, an <code>Either[error, T]</code>."><span class="mbox err" data-t="Err">refused</span><span class="marrow">.ToEither()</span><span class="mbox left hl" data-t="Left">refused</span></div>
+</figure>
+<h3>Try it: read a delivery destination</h3>
+<p>A parcel goes to a locker code (Left) or a house number (Right). Pick a value and a way to read it. A red border marks a trap. Every output came from running the code.</p>
+<figure class="lab" data-config="{&quot;pickers&quot;: [{&quot;label&quot;: &quot;destination&quot;, &quot;options&quot;: [&quot;mo.Left[string, int](\&quot;LOCKER-7\&quot;)&quot;, &quot;mo.Right[string](12)&quot;, &quot;mo.Left[string, int](\&quot;\&quot;)&quot;, &quot;mo.Either[string, int]{}&quot;]}, {&quot;label&quot;: &quot;read with&quot;, &quot;options&quot;: [&quot;.Unpack()&quot;, &quot;.Left()&quot;, &quot;.RightOrElse(-1)&quot;, &quot;.IsRight()&quot;]}], &quot;code&quot;: &quot;// Left: locker code. Right: house number.\nd := {0}\n\nd{1}&quot;, &quot;out&quot;: {&quot;0|0&quot;: &quot;\&quot;LOCKER-7\&quot;, 0&quot;, &quot;0|1&quot;: &quot;\&quot;LOCKER-7\&quot;, true&quot;, &quot;0|2&quot;: &quot;-1&quot;, &quot;0|3&quot;: &quot;false&quot;, &quot;1|0&quot;: &quot;\&quot;\&quot;, 12&quot;, &quot;1|1&quot;: &quot;\&quot;\&quot;, false&quot;, &quot;1|2&quot;: &quot;12&quot;, &quot;1|3&quot;: &quot;true&quot;, &quot;2|0&quot;: &quot;\&quot;\&quot;, 0&quot;, &quot;2|1&quot;: &quot;\&quot;\&quot;, true&quot;, &quot;2|2&quot;: &quot;-1&quot;, &quot;2|3&quot;: &quot;false&quot;, &quot;3|0&quot;: &quot;\&quot;\&quot;, 0&quot;, &quot;3|1&quot;: &quot;\&quot;\&quot;, false&quot;, &quot;3|2&quot;: &quot;0&quot;, &quot;3|3&quot;: &quot;true&quot;}, &quot;warn&quot;: {&quot;2|0&quot;: &quot;Looks exactly like a house numbered 0 with no locker. Unpack can&#x27;t tell you which side you have; Left() can.&quot;, &quot;3|0&quot;: &quot;The zero value is Right(0): house number 0. Unpack gives the same pair as Left(\&quot;\&quot;).&quot;, &quot;3|3&quot;: &quot;Nobody chose a destination, but IsRight() says true. Always build an Either with Left or Right.&quot;}}"></figure>
+
 <h2>Round 2 · Pick the type</h2>
 <p>Each scenario has one best signature. This is the decision you'll make most often in your project.</p>
 <form class="quiz">
 <fieldset data-answer="a" data-why="Absence is normal and carries no reason: that&#x27;s exactly Option.">
-<legend><span class="qn">5.</span> Look up a feature flag by name. A missing flag just means "off"; nobody needs to know why.</legend>
+<legend><span class="qn">5.</span> A feature flag is looked up by name. A missing flag just means "off"; nobody needs to know why.</legend>
 <label><input type="radio" name="q5" value="a"> <pre>func Flag(name string) mo.Option[bool]</pre></label>
 <label><input type="radio" name="q5" value="b"> <pre>func Flag(name string) mo.Result[bool]</pre></label>
 <label><input type="radio" name="q5" value="c"> <pre>func Flag(name string) mo.Either[string, bool]</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="The reason matters and it&#x27;s a failure: Result. It keeps a real error, so errors.Is and errors.As still work on it.">
-<legend><span class="qn">6.</span> Load a config file. When it fails, the log must say why: missing file, no permission, or bad YAML.</legend>
-<label><input type="radio" name="q6" value="a"> <pre>func Load(path string) mo.Option[Config]</pre></label>
-<label><input type="radio" name="q6" value="b"> <pre>func Load(path string) mo.Either[Config, string]</pre></label>
-<label><input type="radio" name="q6" value="c"> <pre>func Load(path string) mo.Result[Config]</pre></label>
+<legend><span class="qn">6.</span> A photo importer loads a file. When it fails, the log must say why: missing file, no permission, or not a JPEG.</legend>
+<label><input type="radio" name="q6" value="a"> <pre>func Import(path string) mo.Option[Photo]</pre></label>
+<label><input type="radio" name="q6" value="b"> <pre>func Import(path string) mo.Either[Photo, string]</pre></label>
+<label><input type="radio" name="q6" value="c"> <pre>func Import(path string) mo.Result[Photo]</pre></label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="c" data-why="Two legitimate shapes, neither a failure: Either. Option would drop the path, and Result would pretend the path is an error.">
-<legend><span class="qn">7.</span> The listen target is either a Unix socket path or a TCP port. Both are valid; neither is an error.</legend>
-<label><input type="radio" name="q7" value="a"> <pre>func Target(s string) mo.Option[int]</pre></label>
-<label><input type="radio" name="q7" value="b"> <pre>func Target(s string) mo.Result[int]</pre></label>
-<label><input type="radio" name="q7" value="c"> <pre>func Target(s string) mo.Either[string, int]</pre></label>
+<fieldset data-answer="c" data-why="Two legitimate shapes, neither a failure: Either. Option would drop the locker code, and Result would pretend it&#x27;s an error.">
+<legend><span class="qn">7.</span> A parcel goes to a locker (a code) or to a house (a number). Both are valid; neither is an error.</legend>
+<label><input type="radio" name="q7" value="a"> <pre>func Destination(s string) mo.Option[int]</pre></label>
+<label><input type="radio" name="q7" value="b"> <pre>func Destination(s string) mo.Result[int]</pre></label>
+<label><input type="radio" name="q7" value="c"> <pre>func Destination(s string) mo.Either[string, int]</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="b" data-why="Lesson 0002&#x27;s boundary rule: use mo inside, return (T, error) at the edges. Other Go code, and the standard library, expect that shape.">
-<legend><span class="qn">8.</span> An exported function that other Go packages call, and which can fail.</legend>
-<label><input type="radio" name="q8" value="a"> <pre>func Load(path string) mo.Result[Config]</pre></label>
-<label><input type="radio" name="q8" value="b"> <pre>func Load(path string) (Config, error)</pre></label>
-<label><input type="radio" name="q8" value="c"> <pre>func Load(path string) mo.Either[error, Config]</pre></label>
+<legend><span class="qn">8.</span> An invoicing package exports a function that other Go packages call, and which can fail.</legend>
+<label><input type="radio" name="q8" value="a"> <pre>func Total(id string) mo.Result[Invoice]</pre></label>
+<label><input type="radio" name="q8" value="b"> <pre>func Total(id string) (Invoice, error)</pre></label>
+<label><input type="radio" name="q8" value="c"> <pre>func Total(id string) mo.Either[error, Invoice]</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="The reason matters, so not Option. Either[int, error] works but is backwards: by convention (and in Result.ToEither) the error sits on the Left. Result says it directly.">
-<legend><span class="qn">9.</span> Parse a user's age. Callers need the reason when it's invalid: "not a number" or "negative".</legend>
+<legend><span class="qn">9.</span> A sign-up form parses an age. Callers need the reason when it's invalid: "not a number" or "negative".</legend>
 <label><input type="radio" name="q9" value="a"> <pre>func Age(s string) mo.Option[int]</pre></label>
 <label><input type="radio" name="q9" value="b"> <pre>func Age(s string) mo.Either[int, error]</pre></label>
 <label><input type="radio" name="q9" value="c"> <pre>func Age(s string) mo.Result[int]</pre></label>
@@ -124,91 +136,91 @@ tcp  := mo.Right[string](8080)                 // Right: give L, R is inferred</
 <p>From here on, <code>t</code> is a listen target: <code>t mo.Either[string, int]</code>, with a socket path on the Left and a port on the Right.</p>
 <form class="quiz">
 <fieldset data-answer="c" data-why="The argument only tells Go what L is, so R can&#x27;t be inferred and must be written. A partial list fills from the left: Left[int] sets L, and R is still unknown.">
-<legend><span class="qn">10.</span> Which line compiles?</legend>
-<label><input type="radio" name="q10" value="a"> <pre>t := mo.Left(&quot;/tmp/app.sock&quot;)</pre></label>
-<label><input type="radio" name="q10" value="b"> <pre>t := mo.Left[int](&quot;/tmp/app.sock&quot;)</pre></label>
-<label><input type="radio" name="q10" value="c"> <pre>t := mo.Left[string, int](&quot;/tmp/app.sock&quot;)</pre></label>
+<legend><span class="qn">10.</span> A parcel goes to a locker code or a house number. Which line compiles?</legend>
+<label><input type="radio" name="q10" value="a"> <pre>d := mo.Left(&quot;LOCKER-7&quot;)</pre></label>
+<label><input type="radio" name="q10" value="b"> <pre>d := mo.Left[int](&quot;LOCKER-7&quot;)</pre></label>
+<label><input type="radio" name="q10" value="c"> <pre>d := mo.Left[string, int](&quot;LOCKER-7&quot;)</pre></label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="b" data-why="Right[string] fixes L, and R = int is inferred from 8080. Bare Right can&#x27;t infer L. Right[int] makes an Either[int, int], the wrong type.">
-<legend><span class="qn">11.</span> Which builds port 8080 as an <code>Either[string, int]</code>?</legend>
-<label><input type="radio" name="q11" value="a"> <pre>var t mo.Either[string, int] = mo.Right(8080)</pre></label>
-<label><input type="radio" name="q11" value="b"> <pre>var t mo.Either[string, int] = mo.Right[string](8080)</pre></label>
-<label><input type="radio" name="q11" value="c"> <pre>var t mo.Either[string, int] = mo.Right[int](8080)</pre></label>
+<fieldset data-answer="b" data-why="Right[string] fixes L, and R = int is inferred from 12. Bare Right can&#x27;t infer L. Right[int] makes an Either[int, int], the wrong type.">
+<legend><span class="qn">11.</span> A restaurant order is a takeaway name or a table number. Which builds table 12 as an <code>Either[string, int]</code>?</legend>
+<label><input type="radio" name="q11" value="a"> <pre>var table mo.Either[string, int] = mo.Right(12)</pre></label>
+<label><input type="radio" name="q11" value="b"> <pre>var table mo.Either[string, int] = mo.Right[string](12)</pre></label>
+<label><input type="radio" name="q11" value="c"> <pre>var table mo.Either[string, int] = mo.Right[int](12)</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="b" data-why="The zero value is Right with R&#x27;s zero value, like Result&#x27;s zero value Ok(0). Always use a constructor.">
-<legend><span class="qn">12.</span> <code>var t mo.Either[string, int]</code> is…</legend>
-<label><input type="radio" name="q12" value="a"> Left holding ""</label>
+<legend><span class="qn">12.</span> A game prize is a badge name or a coin count. <code>var prize mo.Either[string, int]</code> is…</legend>
+<label><input type="radio" name="q12" value="a"> Left holding &quot;&quot;</label>
 <label><input type="radio" name="q12" value="b"> Right holding 0</label>
 <label><input type="radio" name="q12" value="c"> Neither side set</label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="b" data-why="Left() tells you which side you have, so MustRight is safe after it. Unpack guesses from zero values and turns Left(&quot;&quot;) into tcp:0. MustLeft panics on every Right.">
-<legend><span class="qn">13.</span> Which turns the target into a listen address safely, for every possible value?</legend>
-<label><input type="radio" name="q13" value="a"> <pre>path, port := t.Unpack()
-if path != &quot;&quot; {
-    return &quot;unix:&quot; + path
+<fieldset data-answer="b" data-why="Left() tells you which side you have, so MustRight is safe after it. Unpack guesses from zero values and turns an empty voucher into &quot;0 cents&quot;. MustLeft panics on every Right.">
+<legend><span class="qn">13.</span> A payment <code>p mo.Either[string, int]</code> is a voucher code or an amount in cents. Which describes it correctly for every possible value?</legend>
+<label><input type="radio" name="q13" value="a"> <pre>code, cents := p.Unpack()
+if code != &quot;&quot; {
+    return &quot;voucher &quot; + code
 }
-return fmt.Sprintf(&quot;tcp:%d&quot;, port)</pre></label>
-<label><input type="radio" name="q13" value="b"> <pre>if path, ok := t.Left(); ok {
-    return &quot;unix:&quot; + path
+return fmt.Sprintf(&quot;%d cents&quot;, cents)</pre></label>
+<label><input type="radio" name="q13" value="b"> <pre>if code, ok := p.Left(); ok {
+    return &quot;voucher &quot; + code
 }
-return fmt.Sprintf(&quot;tcp:%d&quot;, t.MustRight())</pre></label>
-<label><input type="radio" name="q13" value="c"> <pre>path := t.MustLeft()
-if path != &quot;&quot; {
-    return &quot;unix:&quot; + path
+return fmt.Sprintf(&quot;%d cents&quot;, p.MustRight())</pre></label>
+<label><input type="radio" name="q13" value="c"> <pre>code := p.MustLeft()
+if code != &quot;&quot; {
+    return &quot;voucher &quot; + code
 }
-return fmt.Sprintf(&quot;tcp:%d&quot;, t.MustRight())</pre></label>
+return fmt.Sprintf(&quot;%d cents&quot;, p.MustRight())</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="Unpack returns both fields; the unused one holds its zero value. Here both calls look identical, so Unpack can&#x27;t tell you which side you had.">
 <legend><span class="qn">14.</span> <code>mo.Left[string, int](&quot;&quot;).Unpack()</code> and <code>mo.Right[string](0).Unpack()</code> return…</legend>
-<label><input type="radio" name="q14" value="a"> ("", 0) and ("", 0)</label>
-<label><input type="radio" name="q14" value="b"> ("", nil) and (nil, 0)</label>
-<label><input type="radio" name="q14" value="c"> ("", 0) and a panic</label>
+<label><input type="radio" name="q14" value="a"> (&quot;&quot;, 0) and (&quot;&quot;, 0)</label>
+<label><input type="radio" name="q14" value="b"> (&quot;&quot;, nil) and (nil, 0)</label>
+<label><input type="radio" name="q14" value="c"> (&quot;&quot;, 0) and a panic</label>
 <div class="fb"></div></fieldset>
 </form>
 <h2>Round 4 · Transform and convert</h2>
 <p><code>t</code> is still a <code>mo.Either[string, int]</code>, and <code>format</code> is still <code>func(p int) string</code>.</p>
 <form class="quiz">
 <fieldset data-answer="a" data-why="The method MapRight is a FlatMap in disguise: its function must return a whole Either. The package function either.MapRight is a real map.">
-<legend><span class="qn">15.</span> You want to add 1 to the port. Which one does <strong>not</strong> compile?</legend>
-<label><input type="radio" name="q15" value="a"> <pre>t.MapRight(func(p int) int { return p + 1 })</pre></label>
-<label><input type="radio" name="q15" value="b"> <pre>t.MapRight(func(p int) mo.Either[string, int] {
-    return mo.Right[string](p + 1)
+<legend><span class="qn">15.</span> A library hold is a reason (string) or a queue position (int). You want to move the position by 1. Which one does <strong>not</strong> compile?</legend>
+<label><input type="radio" name="q15" value="a"> <pre>hold.MapRight(func(pos int) int { return pos + 1 })</pre></label>
+<label><input type="radio" name="q15" value="b"> <pre>hold.MapRight(func(pos int) mo.Either[string, int] {
+    return mo.Right[string](pos + 1)
 })</pre></label>
-<label><input type="radio" name="q15" value="c"> <pre>either.MapRight[string](func(p int) int { return p + 1 })(t)</pre></label>
+<label><input type="radio" name="q15" value="c"> <pre>either.MapRight[string](func(pos int) int { return pos + 1 })(hold)</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="The function only mentions int (Rin and Rout). L never appears in it, so Go can&#x27;t infer L: write either.MapRight[string](…).">
-<legend><span class="qn">16.</span> Why does <code>either.MapRight(func(p int) int { return p + 1 })(t)</code> fail to compile?</legend>
-<label><input type="radio" name="q16" value="a"> Go can't infer L from your function</label>
+<legend><span class="qn">16.</span> Why does <code>either.MapRight(func(pos int) int { return pos + 1 })(hold)</code> fail to compile?</legend>
+<label><input type="radio" name="q16" value="a"> Go can&#x27;t infer L from your function</label>
 <label><input type="radio" name="q16" value="b"> MapRight only works on Left values</label>
-<label><input type="radio" name="q16" value="c"> Methods can't have type parameters</label>
+<label><input type="radio" name="q16" value="c"> Methods can&#x27;t have type parameters</label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="c" data-why="The port is on the Right, and the type changes from int to string, so you need the package function. MapLeft would apply format to the path. The method keeps Either[string, int].">
-<legend><span class="qn">17.</span> Turn the port into ":8080" and leave a socket path untouched. Which gives an <code>Either[string, string]</code>?</legend>
-<label><input type="radio" name="q17" value="a"> <pre>either.MapLeft[string](format)(t)</pre></label>
-<label><input type="radio" name="q17" value="b"> <pre>t.MapRight(format)</pre></label>
-<label><input type="radio" name="q17" value="c"> <pre>either.MapRight[string](format)(t)</pre></label>
+<fieldset data-answer="c" data-why="The number is on the Right, and the type changes from int to string, so you need the package function. MapLeft would apply label to the locker code. The method keeps Either[string, int].">
+<legend><span class="qn">17.</span> A parcel <code>d</code> holds a locker code or a house number. Turn the number into "No. 12" and leave a locker code untouched. Which gives an <code>Either[string, string]</code>?</legend>
+<label><input type="radio" name="q17" value="a"> <pre>either.MapLeft[string](label)(d)</pre></label>
+<label><input type="radio" name="q17" value="b"> <pre>d.MapRight(label)</pre></label>
+<label><input type="radio" name="q17" value="c"> <pre>either.MapRight[string](label)(d)</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="ToEither gives Either[error, int]: the error sits on the Left. Right() returns an int, and MustRight panics on this Left.">
-<legend><span class="qn">18.</span> <code>r := mo.Errf[int](&quot;refused&quot;)</code>. Which gets the error back out?</legend>
+<legend><span class="qn">18.</span> A payment fails: <code>r := mo.Errf[int](&quot;payment refused&quot;)</code>. Which gets the error back out?</legend>
 <label><input type="radio" name="q18" value="a"> <pre>err, _ := r.ToEither().Left()</pre></label>
 <label><input type="radio" name="q18" value="b"> <pre>err, _ := r.ToEither().Right()</pre></label>
 <label><input type="radio" name="q18" value="c"> <pre>err := r.ToEither().MustRight()</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="c" data-why="mo has no Option-to-Result converter, because Option has no reason to give. You must supply the error yourself. Get returns (int, bool), and a bool is not an error.">
-<legend><span class="qn">19.</span> You have <code>opt mo.Option[int]</code> and need a <code>mo.Result[int]</code>. Which works?</legend>
-<label><input type="radio" name="q19" value="a"> <pre>return mo.TupleToResult(opt.Get())</pre></label>
-<label><input type="radio" name="q19" value="b"> <pre>return opt.ToResult()</pre></label>
-<label><input type="radio" name="q19" value="c"> <pre>v, ok := opt.Get()
+<legend><span class="qn">19.</span> A cinema booking has <code>seat mo.Option[int]</code> and needs a <code>mo.Result[int]</code>. Which works?</legend>
+<label><input type="radio" name="q19" value="a"> <pre>return mo.TupleToResult(seat.Get())</pre></label>
+<label><input type="radio" name="q19" value="b"> <pre>return seat.ToResult()</pre></label>
+<label><input type="radio" name="q19" value="c"> <pre>v, ok := seat.Get()
 if !ok {
-    return mo.Errf[int](&quot;PORT not set&quot;)
+    return mo.Errf[int](&quot;no seat assigned&quot;)
 }
 return mo.Ok(v)</pre></label>
 <div class="fb"></div></fieldset>
@@ -228,31 +240,31 @@ return mo.Ok(v)</pre></label>
 <p>Everything so far, shuffled. Mixing topics is harder, and that's the point.</p>
 <form class="quiz">
 <fieldset data-answer="c" data-why="OrEmpty gives &quot;&quot;. MustGet panics on None. OrElse supplies the fallback.">
-<legend><span class="qn">21.</span> A user may have no nickname. Show "anonymous" in that case.</legend>
-<label><input type="radio" name="q21" value="a"> <pre>u.Nickname.OrEmpty()</pre></label>
-<label><input type="radio" name="q21" value="b"> <pre>u.Nickname.MustGet()</pre></label>
-<label><input type="radio" name="q21" value="c"> <pre>u.Nickname.OrElse(&quot;anonymous&quot;)</pre></label>
+<legend><span class="qn">21.</span> A podcast episode may have no cover artist: <code>ep.Artist mo.Option[string]</code>. Show "unknown" in that case.</legend>
+<label><input type="radio" name="q21" value="a"> <pre>ep.Artist.OrEmpty()</pre></label>
+<label><input type="radio" name="q21" value="b"> <pre>ep.Artist.MustGet()</pre></label>
+<label><input type="radio" name="q21" value="c"> <pre>ep.Artist.OrElse(&quot;unknown&quot;)</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="Map and FlatMap only run on Ok, so an Err passes straight through them. MapErr runs only on Err, and returning a nil error turns it into Ok.">
-<legend><span class="qn">22.</span> <code>r</code> is a failed <code>Result[int]</code>. Which one recovers it to <code>Ok(3000)</code>?</legend>
-<label><input type="radio" name="q22" value="a"> <pre>r.MapErr(func(error) (int, error) { return 3000, nil })</pre></label>
-<label><input type="radio" name="q22" value="b"> <pre>r.Map(func(int) (int, error) { return 3000, nil })</pre></label>
-<label><input type="radio" name="q22" value="c"> <pre>r.FlatMap(func(int) mo.Result[int] { return mo.Ok(3000) })</pre></label>
+<legend><span class="qn">22.</span> A thermostat's reading <code>r</code> is a failed <code>Result[int]</code>. Which one recovers it to <code>Ok(20)</code>?</legend>
+<label><input type="radio" name="q22" value="a"> <pre>r.MapErr(func(error) (int, error) { return 20, nil })</pre></label>
+<label><input type="radio" name="q22" value="b"> <pre>r.Map(func(int) (int, error) { return 20, nil })</pre></label>
+<label><input type="radio" name="q22" value="c"> <pre>r.FlatMap(func(int) mo.Result[int] { return mo.Ok(20) })</pre></label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="b" data-why="Methods can&#x27;t introduce new type parameters, so only a type change needs option., result. or either. functions. The other two keep their types.">
 <legend><span class="qn">23.</span> Which transformation needs a package function instead of a method?</legend>
-<label><input type="radio" name="q23" value="a"> <pre>Option[int] → Option[int]   // double it</pre></label>
-<label><input type="radio" name="q23" value="b"> <pre>Result[string] → Result[int] // parse it</pre></label>
-<label><input type="radio" name="q23" value="c"> <pre>Either[string, int] → Either[string, int] // port+1</pre></label>
+<label><input type="radio" name="q23" value="a"> <pre>Option[int] → Option[int]   // double a score</pre></label>
+<label><input type="radio" name="q23" value="b"> <pre>Result[string] → Result[int] // parse a bid</pre></label>
+<label><input type="radio" name="q23" value="c"> <pre>Either[string, int] → Either[string, int] // queue+1</pre></label>
 <div class="fb"></div></fieldset>
 </form>
 <p class="score"></p>
 
 <h2>Spot the bug</h2>
 <p>Each snippet has one bug. Some don't compile; others compile and quietly do the wrong thing. Everything shown under "what really happens" came from running the code.</p>
-<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func Addr(t mo.Either[string, int]) mo.Either[string, string] {&quot;, &quot;    return either.MapRight(format)(t)&quot;, &quot;}&quot;], &quot;bug&quot;: [1], &quot;happens&quot;: &quot;compile error: in call to either.MapRight, cannot infer L&quot;, &quot;why&quot;: &quot;format only mentions the Right types (int \u2192 string), so nothing tells Go what L is.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1], &quot;to&quot;: [&quot;return either.MapRight[string](format)(t)&quot;]}}"></figure>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;// Left: why the item is sold out. Right: how many were ordered.&quot;, &quot;func Doubled(order mo.Either[string, int]) mo.Either[string, int] {&quot;, &quot;    return either.MapRight(func(qty int) int { return qty * 2 })(order)&quot;, &quot;}&quot;], &quot;bug&quot;: [2], &quot;happens&quot;: &quot;compile error: in call to either.MapRight, cannot infer L&quot;, &quot;why&quot;: &quot;The function only mentions the Right types (int \u2192 int), so nothing tells Go what L is.&quot;, &quot;fix&quot;: {&quot;from&quot;: [2], &quot;to&quot;: [&quot;return either.MapRight[string](func(qty int) int { return qty * 2 })(order)&quot;]}}"></figure>
 <figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func Listen(t mo.Either[string, int]) string {&quot;, &quot;    path, port := t.Unpack()&quot;, &quot;    if path != \&quot;\&quot; {&quot;, &quot;        return \&quot;unix:\&quot; + path&quot;, &quot;    }&quot;, &quot;    return fmt.Sprintf(\&quot;tcp:%d\&quot;, port)&quot;, &quot;}&quot;], &quot;bug&quot;: [1, 2], &quot;happens&quot;: &quot;Listen(mo.Left[string, int](\&quot;\&quot;)) == \&quot;tcp:0\&quot;&quot;, &quot;why&quot;: &quot;Unpack can&#x27;t tell you which side you have; it guesses from zero values. A Left holding \&quot;\&quot; looks exactly like a Right, so it&#x27;s treated as port 0.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1, 2, 3, 4, 5], &quot;to&quot;: [&quot;if path, ok := t.Left(); ok {&quot;, &quot;    return \&quot;unix:\&quot; + path&quot;, &quot;}&quot;, &quot;return fmt.Sprintf(\&quot;tcp:%d\&quot;, t.MustRight())&quot;]}}"></figure>
 
 <h2>Read next</h2>
@@ -265,6 +277,7 @@ return mo.Ok(v)</pre></label>
 <script src="../assets/railway.js"></script>
 <script src="../assets/stepper.js"></script>
 <script src="../assets/pipelab.js"></script>
+<script src="../assets/lab.js"></script>
 <script src="../assets/spotbug.js"></script>
 <script src="../assets/fx.js"></script>
 </body>

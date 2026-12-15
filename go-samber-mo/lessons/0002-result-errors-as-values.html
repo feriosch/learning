@@ -13,26 +13,37 @@
 <h1>Result[T]: errors as values</h1>
 <p class="subtitle">One win: turn a <code>(T, error)</code> pipeline into a <code>mo.Result</code> chain, keep the original error, and hand plain Go back to callers.</p>
 
+<p class="score"></p>
+
 <h2>0 · Warm-up: from memory</h2>
 <p>No peeking at lesson 0001. Recalling after a gap is what makes it stick.</p>
 <form class="quiz">
-<fieldset data-answer="a" data-why="option.Map(f) builds a step: a func(Option[I]) Option[O]. You apply it with the second brackets.">
-<legend><code>option.Map(f)</code> on its own returns…</legend>
-<label><input type="radio" name="w1" value="a"> A function awaiting an Option</label>
-<label><input type="radio" name="w1" value="b"> An Option holding f's result</label>
-<label><input type="radio" name="w1" value="c"> The value f returned directly</label>
+<fieldset data-answer="b" data-why="option.Map(f) builds a step: a func(Option[I]) Option[O]. You apply it with the second brackets.">
+<legend><span class="qn">1.</span> <code>option.Map(f)</code> on its own returns…</legend>
+<label><input type="radio" name="q1" value="a"> the type parameter it inferred</label>
+<label><input type="radio" name="q1" value="b"> a function you still have to call</label>
+<label><input type="radio" name="q1" value="c"> an Option holding the result</label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="b" data-why="The step already returns an Option. Map would wrap it again: Option[Option[string]].">
-<legend>Your step returns <code>mo.Option[string]</code>. Map or FlatMap?</legend>
-<label><input type="radio" name="w2" value="a"> Map, because types change</label>
-<label><input type="radio" name="w2" value="b"> FlatMap, to avoid nesting</label>
+<fieldset data-answer="c" data-why="The step already returns an Option. Map would wrap it again: Option[Option[string]].">
+<legend><span class="qn">2.</span> Your step returns <code>mo.Option[string]</code>. Map or FlatMap?</legend>
+<label><input type="radio" name="q2" value="a"> either, they&#x27;re the same</label>
+<label><input type="radio" name="q2" value="b"> Map, it wraps the result</label>
+<label><input type="radio" name="q2" value="c"> FlatMap, no double box</label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="a" data-why="mo.Some never checks anything. users[99] is an empty User{}, and Some wraps it. That's why FindUser needed TupleToOption(u, ok).">
-<legend><code>mo.Some(users[99])</code> when key 99 doesn't exist is…</legend>
-<label><input type="radio" name="w3" value="a"> Some of empty User</label>
-<label><input type="radio" name="w3" value="b"> None, key is missing</label>
+<fieldset data-answer="a" data-why="mo.Some never checks anything. users[99] is an empty User{}, and Some wraps it. That&#x27;s why FindUser needed TupleToOption(u, ok).">
+<legend><span class="qn">3.</span> <code>mo.Some(users[99])</code> when key 99 doesn't exist is…</legend>
+<label><input type="radio" name="q3" value="a"> Some of an empty User</label>
+<label><input type="radio" name="q3" value="b"> None, the key is missing</label>
+<label><input type="radio" name="q3" value="c"> a panic at runtime</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The method Map&#x27;s bool decides presence. 12 &gt; 12 is false, so the result is None.">
+<legend><span class="qn">4.</span> A bakery runs <code>mo.Some(12).Map(func(n int) (int, bool) { return n - 12, n &gt; 12 })</code>. Result?</legend>
+<label><input type="radio" name="q4" value="a"> Some(0)</label>
+<label><input type="radio" name="q4" value="b"> Some(12)</label>
+<label><input type="radio" name="q4" value="c"> None</label>
 <div class="fb"></div></fieldset>
 </form>
 
@@ -111,38 +122,126 @@ timeout("soon")  // Err: time: invalid duration "soon" (original)</pre>
 </ul>
 <p class="note">All four verified against mo v1.17.0.</p>
 
+<h3>Try it: what does plain Go see?</h3>
+<p>A warehouse tracks stock as a Result. Pick a value and a way to read it. A red border marks a trap. Every output came from running the code.</p>
+<figure class="lab" data-config="{&quot;pickers&quot;: [{&quot;label&quot;: &quot;stock&quot;, &quot;options&quot;: [&quot;mo.Ok(42)&quot;, &quot;mo.Errf[int](\&quot;out of stock\&quot;)&quot;, &quot;mo.Err[int](nil)&quot;, &quot;mo.Result[int]{}&quot;, &quot;mo.TupleToResult(strconv.Atoi(\&quot;4x2\&quot;))&quot;]}, {&quot;label&quot;: &quot;read with&quot;, &quot;options&quot;: [&quot;.Get()&quot;, &quot;.IsError()&quot;, &quot;.OrElse(-1)&quot;]}], &quot;code&quot;: &quot;stock := {0}\n\nstock{1}&quot;, &quot;out&quot;: {&quot;0|0&quot;: &quot;42, &lt;nil&gt;&quot;, &quot;0|1&quot;: &quot;false&quot;, &quot;0|2&quot;: &quot;42&quot;, &quot;1|0&quot;: &quot;0, out of stock&quot;, &quot;1|1&quot;: &quot;true&quot;, &quot;1|2&quot;: &quot;-1&quot;, &quot;2|0&quot;: &quot;0, &lt;nil&gt;&quot;, &quot;2|1&quot;: &quot;true&quot;, &quot;2|2&quot;: &quot;-1&quot;, &quot;3|0&quot;: &quot;0, &lt;nil&gt;&quot;, &quot;3|1&quot;: &quot;false&quot;, &quot;3|2&quot;: &quot;0&quot;, &quot;4|0&quot;: &quot;0, strconv.Atoi: parsing \&quot;4x2\&quot;: invalid syntax&quot;, &quot;4|1&quot;: &quot;true&quot;, &quot;4|2&quot;: &quot;-1&quot;}, &quot;warn&quot;: {&quot;2|0&quot;: &quot;Plain Go sees success: err is nil. But IsError() says true. Never build an Err from a nil error.&quot;, &quot;3|0&quot;: &quot;A Result built without a constructor (or a field you never set) is Ok(0). It looks like a real 0 with no error.&quot;, &quot;3|2&quot;: &quot;OrElse doesn&#x27;t fall back: the zero value counts as Ok(0).&quot;}}"></figure>
+
 <h2>4 · Where Result lives in your project</h2>
 <p>A sensible default (an opinion, not a rule; worth debating on <a href="https://www.reddit.com/r/golang/">r/golang</a>): <strong>use Result <em>inside</em> a chain, return <code>(T, error)</code> at the edges.</strong> Other Go code, and the standard library, expects <code>(T, error)</code>. <code>.Get()</code> is your exit door.</p>
 
 <h2>5 · Check yourself</h2>
+<p>Three rounds, each question in a different setting. Anything you miss comes back on the <a href="../index.html">course home</a>.</p>
+<h3>Round 1 · Build and read</h3>
 <form class="quiz">
-<fieldset data-answer="b" data-why="Result's isErr field defaults to false, so the zero value is Ok(0). Option's zero is None.">
-<legend><code>var r mo.Result[int]</code> is…</legend>
-<label><input type="radio" name="q1" value="a"> Err with nil error</label>
-<label><input type="radio" name="q1" value="b"> Ok holding a zero</label>
+<fieldset data-answer="b" data-why="Only TupleToResult takes the (int, error) pair. Ok and Err take one value: &quot;too many arguments&quot;.">
+<legend><span class="qn">5.</span> A flight app has <code>countSeats(f) (int, error)</code>. Which wraps it in a Result?</legend>
+<label><input type="radio" name="q5" value="a"> <pre>mo.Err[int](countSeats(f))</pre></label>
+<label><input type="radio" name="q5" value="b"> <pre>mo.TupleToResult(countSeats(f))</pre></label>
+<label><input type="radio" name="q5" value="c"> <pre>mo.Ok(countSeats(f))</pre></label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="c" data-why="Option only knows present/absent. Result carries the error, and errors.As still finds the original inside it.">
-<legend>What does Result keep that Option drops?</legend>
-<label><input type="radio" name="q2" value="a"> How long the call took</label>
-<label><input type="radio" name="q2" value="b"> Which goroutine produced the value</label>
-<label><input type="radio" name="q2" value="c"> Why the value is missing</label>
+<fieldset data-answer="a" data-why="Errf formats like fmt.Errorf and stores the error. Error() hands that error back.">
+<legend><span class="qn">6.</span> A dice game returns <code>mo.Errf[int](&quot;rolled %d, need 6&quot;, 3)</code>. What is its <code>.Error()</code> message?</legend>
+<label><input type="radio" name="q6" value="a"> <pre>&quot;rolled 3, need 6&quot;</pre></label>
+<label><input type="radio" name="q6" value="b"> <pre>&quot;rolled %d, need 6&quot;</pre></label>
+<label><input type="radio" name="q6" value="c"> <pre>&quot;Err(rolled 3)&quot;</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="OrElse falls back on any Err. The error itself is dropped, so log it first if it matters.">
+<legend><span class="qn">7.</span> A weather widget has <code>temp := mo.Errf[float64](&quot;sensor offline&quot;)</code>. What does <code>temp.OrElse(20.5)</code> return?</legend>
+<label><input type="radio" name="q7" value="a"> 0</label>
+<label><input type="radio" name="q7" value="b"> a panic</label>
+<label><input type="radio" name="q7" value="c"> 20.5</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="MustGet panics on an Err, with the error as the panic value. Ok(0) is a real value, and OrEmpty gives 0 for an Err.">
+<legend><span class="qn">8.</span> A payroll tool must not crash. Which line panics?</legend>
+<label><input type="radio" name="q8" value="a"> <pre>mo.Ok(0).MustGet()</pre></label>
+<label><input type="radio" name="q8" value="b"> <pre>mo.Errf[int](&quot;x&quot;).MustGet()</pre></label>
+<label><input type="radio" name="q8" value="c"> <pre>mo.Errf[int](&quot;x&quot;).OrEmpty()</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Try calls your function and packs its (T, error) into a Result: the same as TupleToResult, written as a function.">
+<legend><span class="qn">9.</span> A shoe-size form runs <code>mo.Try(func() (int, error) { return strconv.Atoi(&quot;12&quot;) })</code>. Result?</legend>
+<label><input type="radio" name="q9" value="a"> Ok(12)</label>
+<label><input type="radio" name="q9" value="b"> Err(nil)</label>
+<label><input type="radio" name="q9" value="c"> 12, nil</label>
+<div class="fb"></div></fieldset>
+</form>
+<h3>Round 2 · Transform</h3>
+<form class="quiz">
+<fieldset data-answer="c" data-why="int to string changes the type, so only the package function works. MapValue wants func(int) int, and Map wants func(int) (int, error).">
+<legend><span class="qn">10.</span> A currency app has <code>price := mo.Ok(100)</code> and wants <code>Ok(&quot;€100&quot;)</code>. Which compiles?</legend>
+<label><input type="radio" name="q10" value="a"> <pre>price.MapValue(func(p int) string {
+    return fmt.Sprintf(&quot;€%d&quot;, p)
+})</pre></label>
+<label><input type="radio" name="q10" value="b"> <pre>price.Map(func(p int) string {
+    return fmt.Sprintf(&quot;€%d&quot;, p)
+})</pre></label>
+<label><input type="radio" name="q10" value="c"> <pre>result.Map(func(p int) string {
+    return fmt.Sprintf(&quot;€%d&quot;, p)
+})(price)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="FlatMap runs the function on the Ok value and returns its Result as-is: Ok(8).">
+<legend><span class="qn">11.</span> A recipe scaler runs <code>mo.Ok(4).FlatMap(double)</code>, where <code>double</code> returns <code>Errf(&quot;no servings&quot;)</code> for 0 and <code>Ok(n * 2)</code> otherwise. Result?</legend>
+<label><input type="radio" name="q11" value="a"> Ok(8)</label>
+<label><input type="radio" name="q11" value="b"> Ok(4)</label>
+<label><input type="radio" name="q11" value="c"> Err(no servings)</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="MapValue never runs on an Err. The original error passes through untouched.">
+<legend><span class="qn">12.</span> A checkout has <code>r := mo.Errf[int](&quot;card declined&quot;)</code>. What does <code>r.MapValue(func(n int) int { return n + 1 }).Get()</code> return?</legend>
+<label><input type="radio" name="q12" value="a"> <pre>1, &lt;nil&gt;</pre></label>
+<label><input type="radio" name="q12" value="b"> <pre>0, card declined</pre></label>
+<label><input type="radio" name="q12" value="c"> <pre>1, card declined</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="translate already returns a Result, so FlatMap. result.Map nests it (Result[Result[string]]), and the method Map wants func(string) (string, error). r.FlatMap(translate) would work too: same type in and out.">
+<legend><span class="qn">13.</span> A translation app has <code>r := mo.Ok(&quot;hello&quot;)</code> and <code>translate(s string) mo.Result[string]</code>. Which gives a <code>Result[string]</code>?</legend>
+<label><input type="radio" name="q13" value="a"> <pre>r.Map(translate)</pre></label>
+<label><input type="radio" name="q13" value="b"> <pre>result.FlatMap(translate)(r)</pre></label>
+<label><input type="radio" name="q13" value="c"> <pre>result.Map(translate)(r)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Result stores the original error value, so errors.Is and errors.As still work on it.">
+<legend><span class="qn">14.</span> A to-do importer runs <code>_, err := mo.TupleToResult(os.Open(&quot;todo.txt&quot;)).Get()</code> and the file is missing. Is <code>errors.Is(err, fs.ErrNotExist)</code> true?</legend>
+<label><input type="radio" name="q14" value="a"> yes, the error is kept as-is</label>
+<label><input type="radio" name="q14" value="b"> no, Result wraps a new error</label>
+<label><input type="radio" name="q14" value="c"> no, Get drops the error</label>
+<div class="fb"></div></fieldset>
+</form>
+<h3>Round 3 · The surprises</h3>
+<form class="quiz">
+<fieldset data-answer="c" data-why="Result&#x27;s isErr field defaults to false, so the zero value is Ok(0). Option&#x27;s zero is None.">
+<legend><span class="qn">15.</span> <code>var r mo.Result[int]</code> is…</legend>
+<label><input type="radio" name="q15" value="a"> a nil Result pointer</label>
+<label><input type="radio" name="q15" value="b"> Err with a nil error</label>
+<label><input type="radio" name="q15" value="c"> Ok holding a zero</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Option only knows present/absent. Result carries the error, and errors.As still finds the original inside it.">
+<legend><span class="qn">16.</span> What does Result keep that Option drops?</legend>
+<label><input type="radio" name="q16" value="a"> the zero value</label>
+<label><input type="radio" name="q16" value="b"> the failure&#x27;s reason</label>
+<label><input type="radio" name="q16" value="c"> the value&#x27;s type</label>
 <div class="fb"></div></fieldset>
 
 <fieldset data-answer="a" data-why="Get returns the stored error, which is nil, so plain Go sees (0, nil): success.">
-<legend><code>mo.Err[int](nil).Get()</code> returns…</legend>
-<label><input type="radio" name="q3" value="a"> zero and a nil error</label>
-<label><input type="radio" name="q3" value="b"> zero and a wrapped error</label>
-<label><input type="radio" name="q3" value="c"> nothing, it panics right away</label>
+<legend><span class="qn">17.</span> <code>mo.Err[int](nil).Get()</code> returns…</legend>
+<label><input type="radio" name="q17" value="a"> 0 and a nil error</label>
+<label><input type="radio" name="q17" value="b"> 0 and a real error</label>
+<label><input type="radio" name="q17" value="c"> a runtime panic</label>
 <div class="fb"></div></fieldset>
 
-<fieldset data-answer="b" data-why="Int → int keeps the receiver's T, so the method can do it. Methods only fail when the type must change.">
-<legend>Why can <code>.FlatMap</code> (the method) do a port range check?</legend>
-<label><input type="radio" name="q4" value="a"> Results allow method type parameters</label>
-<label><input type="radio" name="q4" value="b"> Input and output types match</label>
-<label><input type="radio" name="q4" value="c"> FlatMap skips the type check</label>
+<fieldset data-answer="c" data-why="Int → int keeps the receiver&#x27;s T, so the method can do it. Methods only fail when the type must change.">
+<legend><span class="qn">18.</span> Why can <code>.FlatMap</code> (the method) do a port range check?</legend>
+<label><input type="radio" name="q18" value="a"> range checks never fail</label>
+<label><input type="radio" name="q18" value="b"> it uses reflection inside</label>
+<label><input type="radio" name="q18" value="c"> int → int keeps the type</label>
 <div class="fb"></div></fieldset>
 </form>
+<p class="score"></p>
 
 <h2>6 · Do it: the exercise</h2>
 <div class="box">
@@ -158,7 +257,7 @@ go test -run TestListenAddr ./exercises/0002-result/</pre>
 <h2>Spot the bug</h2>
 <p>Each snippet has one bug. Some don't compile; others compile and quietly do the wrong thing. Everything shown under "what really happens" came from running the code.</p>
 <figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func ParsePort(s string) mo.Result[int] {&quot;, &quot;    p, err := strconv.Atoi(s)&quot;, &quot;    if err != nil || p &lt; 1 || p &gt; 65535 {&quot;, &quot;        return mo.Err[int](err)&quot;, &quot;    }&quot;, &quot;    return mo.Ok(p)&quot;, &quot;}&quot;], &quot;bug&quot;: [2, 3], &quot;happens&quot;: &quot;port, err := ParsePort(\&quot;70000\&quot;).Get()   // port=0 err=&lt;nil&gt;&quot;, &quot;why&quot;: &quot;For \&quot;70000\&quot;, Atoi succeeds, so err is nil, and mo.Err[int](nil) hands a nil error back to plain Go. The caller sees success with port 0.&quot;, &quot;fix&quot;: {&quot;from&quot;: [2, 3, 4], &quot;to&quot;: [&quot;if err != nil {&quot;, &quot;    return mo.Err[int](err)&quot;, &quot;}&quot;, &quot;if p &lt; 1 || p &gt; 65535 {&quot;, &quot;    return mo.Errf[int](\&quot;port %d out of range\&quot;, p)&quot;, &quot;}&quot;]}}"></figure>
-<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func LoadPort(env map[string]string) mo.Result[int] {&quot;, &quot;    var r mo.Result[int]&quot;, &quot;    if v, ok := env[\&quot;PORT\&quot;]; ok {&quot;, &quot;        r = mo.TupleToResult(strconv.Atoi(v))&quot;, &quot;    }&quot;, &quot;    return r&quot;, &quot;}&quot;], &quot;bug&quot;: [1], &quot;happens&quot;: &quot;port, err := LoadPort(map[string]string{}).Get()   // port=0 err=&lt;nil&gt;&quot;, &quot;why&quot;: &quot;The zero value of a Result is Ok(0), not an error. With no PORT set, the function quietly succeeds with 0.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1], &quot;to&quot;: [&quot;r := mo.Errf[int](\&quot;missing env var PORT\&quot;)&quot;]}}"></figure>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func LoadVolume(settings map[string]string) mo.Result[int] {&quot;, &quot;    var r mo.Result[int]&quot;, &quot;    if v, ok := settings[\&quot;volume\&quot;]; ok {&quot;, &quot;        r = mo.TupleToResult(strconv.Atoi(v))&quot;, &quot;    }&quot;, &quot;    return r&quot;, &quot;}&quot;], &quot;bug&quot;: [1], &quot;happens&quot;: &quot;vol, err := LoadVolume(map[string]string{}).Get()   // vol=0 err=&lt;nil&gt;&quot;, &quot;why&quot;: &quot;The zero value of a Result is Ok(0), not an error. With no volume setting, the game quietly starts muted.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1], &quot;to&quot;: [&quot;r := mo.Errf[int](\&quot;missing setting: volume\&quot;)&quot;]}}"></figure>
 
 <h2>7 · Read next</h2>
 <p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/result.go"><code>result.go</code> in samber/mo</a>. Read <code>TupleToResult</code>, <code>Get</code> and <code>FlatMap</code>; they're a few lines each. Compare the <a href="../reference/option.html">Option sheet</a> side by side with the new <a href="../reference/result.html">Result sheet</a>.</p>
@@ -172,6 +271,7 @@ go test -run TestListenAddr ./exercises/0002-result/</pre>
 <script src="../assets/railway.js"></script>
 <script src="../assets/stepper.js"></script>
 <script src="../assets/pipelab.js"></script>
+<script src="../assets/lab.js"></script>
 <script src="../assets/spotbug.js"></script>
 <script src="../assets/fx.js"></script>
 </body>
