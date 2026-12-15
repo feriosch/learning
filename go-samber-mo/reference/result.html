@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · mo.Result[T]</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Reference · taught in <a href="../lessons/0002-result-errors-as-values.html">Lesson 0002</a> · see also <a href="option.html">Option</a></nav>
+<h1>mo.Result[T]</h1>
+<p class="subtitle"><code>(T, error)</code> as one value: Ok or Err. Zero value is <strong>Ok</strong>. (mo v1.17.0, <a href="https://pkg.go.dev/github.com/samber/mo#Result">pkg.go.dev</a>)</p>
+
+<h3>Build</h3>
+<table>
+<tr><td><code>mo.Ok(v)</code></td><td>success</td></tr>
+<tr><td><code>mo.Err[T](err)</code></td><td>failure; never pass nil</td></tr>
+<tr><td><code>mo.Errf[T]("…%s", x)</code></td><td>failure from a format string</td></tr>
+<tr><td><code>mo.TupleToResult(v, err)</code></td><td>from any <code>(T, error)</code>; safe with nil</td></tr>
+<tr><td><code>mo.Try(func() (T, error))</code></td><td>runs f, then TupleToResult</td></tr>
+</table>
+
+<h3>Read</h3>
+<table>
+<tr><td><code>.IsOk()</code> <code>.IsError()</code></td><td></td></tr>
+<tr><td><code>.Get()</code></td><td><code>(T, error)</code>; the exit to plain Go</td></tr>
+<tr><td><code>.Error()</code></td><td>the error, or nil</td></tr>
+<tr><td><code>.OrElse(x)</code></td><td>value or x</td></tr>
+<tr><td><code>.MustGet()</code></td><td>value or <strong>panic</strong></td></tr>
+</table>
+
+<h3>Transform, same type (methods)</h3>
+<table>
+<tr><td><code>.MapValue(func(T) T)</code></td><td>plain map</td></tr>
+<tr><td><code>.Map(func(T) (T, error))</code></td><td>error → Err</td></tr>
+<tr><td><code>.FlatMap(func(T) Result[T])</code></td><td>step that can fail</td></tr>
+<tr><td><code>.MapErr(func(error) (T, error))</code></td><td>recover from an Err</td></tr>
+</table>
+
+<h3>Transform, new type (package <code>github.com/samber/mo/result</code>)</h3>
+<pre>result.Map(func(I) O)(r)                // Result[I] → Result[O]
+result.FlatMap(func(I) mo.Result[O])(r)
+result.Pipe2(r, step1, step2)           // first Err stops the chain</pre>
+
+<h3>Example: timeout (same type, so the method works)</h3>
+<pre>func positive(d time.Duration) mo.Result[time.Duration] {
+    if d &lt;= 0 {
+        return mo.Errf[time.Duration](
+            "must be positive, got %s", d)
+    }
+    return mo.Ok(d)
+}
+
+func timeout(s string) mo.Result[time.Duration] {
+    return mo.TupleToResult(time.ParseDuration(s)).
+        FlatMap(positive)
+}
+
+timeout("5s")    // Ok(5s)
+timeout("-2s")   // Err: must be positive, got -2s
+timeout("soon")  // Err: time: invalid duration "soon" (original)</pre>
+
+<h3>Leaving mo at the boundary</h3>
+<pre>func Timeout(s string) (time.Duration, error) {
+    return timeout(s).Get()
+}</pre>
+
+<h3>Watch out</h3>
+<ul>
+<li><code>var r mo.Result[T]</code> is Ok(zero), unlike Option.</li>
+<li><code>mo.Err[T](nil).Get()</code> returns a nil error.</li>
+<li><code>mo/result</code> imports testify in v1.17.0 (a leftover test).</li>
+</ul>
+<p class="note">Examples run as Go tests against mo v1.17.0.</p>
+</main>
+</body>
+</html>

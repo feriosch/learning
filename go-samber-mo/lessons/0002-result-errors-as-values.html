@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0002 · Result[T]: errors as values</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Lesson 0002 · <a href="0001-option-reading-the-brackets.html">← 0001 Option</a> · <a href="../reference/result.html">Result cheat sheet</a> · <a href="../reference/option.html">Option cheat sheet</a></nav>
+
+<h1>Result[T]: errors as values</h1>
+<p class="subtitle">One win: turn a <code>(T, error)</code> pipeline into a <code>mo.Result</code> chain, keep the original error, and hand plain Go back to callers.</p>
+
+<h2>0 · Warm-up: from memory</h2>
+<p>No peeking at lesson 0001. Recalling after a gap is what makes it stick.</p>
+<form class="quiz">
+<fieldset data-answer="a" data-why="option.Map(f) builds a step: a func(Option[I]) Option[O]. You apply it with the second brackets.">
+<legend><code>option.Map(f)</code> on its own returns…</legend>
+<label><input type="radio" name="w1" value="a"> A function awaiting an Option</label>
+<label><input type="radio" name="w1" value="b"> An Option holding f's result</label>
+<label><input type="radio" name="w1" value="c"> The value f returned directly</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="The step already returns an Option. Map would wrap it again: Option[Option[string]].">
+<legend>Your step returns <code>mo.Option[string]</code>. Map or FlatMap?</legend>
+<label><input type="radio" name="w2" value="a"> Map, because types change</label>
+<label><input type="radio" name="w2" value="b"> FlatMap, to avoid nesting</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="mo.Some never checks anything. users[99] is an empty User{}, and Some wraps it. That's why FindUser needed TupleToOption(u, ok).">
+<legend><code>mo.Some(users[99])</code> when key 99 doesn't exist is…</legend>
+<label><input type="radio" name="w3" value="a"> Some of empty User</label>
+<label><input type="radio" name="w3" value="b"> None, key is missing</label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>1 · Option says <em>that</em>; Result says <em>why</em></h2>
+<p>In lesson 0001, <code>parseInt("eighty")</code> became None and the reason vanished. Your project will want the reason in logs and error messages. <code>mo.Result[T]</code> is Go's <code>(T, error)</code> packed into one value: either <strong>Ok</strong> with a <code>T</code>, or <strong>Err</strong> with an <code>error</code> (<a href="https://github.com/samber/mo/blob/main/result.go">source</a>).</p>
+
+<p>You already know its shape, because it mirrors Option move for move:</p>
+<table>
+<tr><th></th><th>Option[T]</th><th>Result[T]</th></tr>
+<tr><th>Build</th><td><code>Some(v)</code>, <code>None[T]()</code></td><td><code>Ok(v)</code>, <code>Err[T](err)</code>, <code>Errf[T]("…%s", x)</code></td></tr>
+<tr><th>From Go</th><td><code>TupleToOption(v, ok)</code></td><td><code>TupleToResult(v, err)</code></td></tr>
+<tr><th>Check</th><td><code>.IsPresent()</code></td><td><code>.IsOk()</code> / <code>.IsError()</code></td></tr>
+<tr><th>Back to Go</th><td><code>.Get()</code> → <code>(T, bool)</code></td><td><code>.Get()</code> → <code>(T, error)</code></td></tr>
+<tr><th>Fallback</th><td><code>.OrElse(x)</code></td><td><code>.OrElse(x)</code></td></tr>
+<tr><th>New type</th><td><code>option.Map</code>, <code>option.FlatMap</code>, <code>option.Pipe2</code>…</td><td><code>result.Map</code>, <code>result.FlatMap</code>, <code>result.Pipe2</code>…</td></tr>
+</table>
+
+<h3>A Go trick that makes TupleToResult pleasant</h3>
+<p>When a function returns exactly the values another one takes, Go lets you pass the call straight in:</p>
+<pre>// Atoi returns (int, error): exactly what TupleToResult takes
+mo.TupleToResult(strconv.Atoi(s))</pre>
+
+<h2>2 · Worked example: plain Go vs Result</h2>
+<p>Parse a timeout like <code>"5s"</code>; reject zero or negative.</p>
+<pre>// plain Go
+func timeout(s string) (time.Duration, error) {
+    d, err := time.ParseDuration(s)
+    if err != nil {
+        return 0, err
+    }
+    if d &lt;= 0 {
+        return 0, fmt.Errorf("must be positive, got %s", d)
+    }
+    return d, nil
+}</pre>
+<pre>// mo
+func positive(d time.Duration) mo.Result[time.Duration] {
+    if d &lt;= 0 {
+        return mo.Errf[time.Duration](
+            "must be positive, got %s", d)
+    }
+    return mo.Ok(d)
+}
+
+func timeout(s string) mo.Result[time.Duration] {
+    return mo.TupleToResult(time.ParseDuration(s)).
+        FlatMap(positive)
+}
+
+timeout("5s")    // Ok(5s)
+timeout("-2s")   // Err: must be positive, got -2s
+timeout("soon")  // Err: time: invalid duration "soon" (original)</pre>
+<p>Two things to notice:</p>
+<ul>
+<li><strong>The method <code>.FlatMap</code> works here.</strong> <code>positive</code> goes Duration → Duration, the <em>same</em> type, so no type parameter is needed. You only need the <code>result</code> package when the type changes.</li>
+<li><strong>The first error wins.</strong> If <code>ParseDuration</code> fails, <code>positive</code> never runs and its error passes through untouched. That's <code>if err != nil { return }</code>, done for you.</li>
+</ul>
+<p class="note">Verified as a Go example test against mo v1.17.0.</p>
+
+<h2>3 · Four things that surprise people</h2>
+<ul>
+<li><strong>The zero value is Ok.</strong> <code>var r mo.Result[int]</code> is <code>Ok(0)</code>. That's the <em>opposite</em> of Option, whose zero value is None. Always build Results with a constructor.</li>
+<li><strong><code>mo.Err[int](nil)</code> lies at the boundary.</strong> It says <code>IsError() == true</code>, but <code>.Get()</code> returns <code>(0, nil)</code>, so a plain-Go caller checking <code>err != nil</code> sees success. Never pass a nil error to <code>Err</code>; <code>TupleToResult</code> is safe because it checks.</li>
+<li><strong><code>.Map</code>'s mapper returns <code>(T, error)</code></strong>: same trap as Option's <code>(T, bool)</code>. Use <code>.MapValue</code> for a plain <code>func(T) T</code>.</li>
+<li><strong>Importing <code>mo/result</code> pulls in a test library.</strong> In v1.17.0, a test function was left in a regular source file (<code>result/pipe.go</code>), so <code>stretchr/testify</code> lands in your <code>go.mod</code>. Harmless, but now you know why it's there.</li>
+</ul>
+<p class="note">All four verified against mo v1.17.0.</p>
+
+<h2>4 · Where Result lives in your project</h2>
+<p>A sensible default (an opinion, not a rule; worth debating on <a href="https://www.reddit.com/r/golang/">r/golang</a>): <strong>use Result <em>inside</em> a chain, return <code>(T, error)</code> at the edges.</strong> Other Go code, and the standard library, expects <code>(T, error)</code>. <code>.Get()</code> is your exit door.</p>
+
+<h2>5 · Check yourself</h2>
+<form class="quiz">
+<fieldset data-answer="b" data-why="Result's isErr field defaults to false, so the zero value is Ok(0). Option's zero is None.">
+<legend><code>var r mo.Result[int]</code> is…</legend>
+<label><input type="radio" name="q1" value="a"> Err with nil error</label>
+<label><input type="radio" name="q1" value="b"> Ok holding a zero</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="Option only knows present/absent. Result carries the error, and errors.As still finds the original inside it.">
+<legend>What does Result keep that Option drops?</legend>
+<label><input type="radio" name="q2" value="a"> How long the call took</label>
+<label><input type="radio" name="q2" value="b"> Which goroutine produced the value</label>
+<label><input type="radio" name="q2" value="c"> Why the value is missing</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Get returns the stored error, which is nil, so plain Go sees (0, nil): success.">
+<legend><code>mo.Err[int](nil).Get()</code> returns…</legend>
+<label><input type="radio" name="q3" value="a"> zero and a nil error</label>
+<label><input type="radio" name="q3" value="b"> zero and a wrapped error</label>
+<label><input type="radio" name="q3" value="c"> nothing, it panics right away</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Int → int keeps the receiver's T, so the method can do it. Methods only fail when the type must change.">
+<legend>Why can <code>.FlatMap</code> (the method) do a port range check?</legend>
+<label><input type="radio" name="q4" value="a"> Results allow method type parameters</label>
+<label><input type="radio" name="q4" value="b"> Input and output types match</label>
+<label><input type="radio" name="q4" value="c"> FlatMap skips the type check</label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>6 · Do it: the exercise</h2>
+<div class="box">
+<p><code>exercises/0002-result/config.go</code> builds a real piece of a project: reading <code>PORT</code> from config into <code>":8080"</code>. Each function has numbered steps in its comment. Make one test green at a time:</p>
+<pre>go test -run TestLookupEnv  ./exercises/0002-result/
+go test -run TestParsePort  ./exercises/0002-result/
+go test -run TestListenAddr ./exercises/0002-result/</pre>
+<p>The worked example in section 2 has the same shape as <code>ParsePort</code>. Use it.</p>
+<details><summary>Stuck on ListenAddr?</summary>
+<p>It's lesson 0001's <code>NicknameLength</code> with Result instead of Option: <code>result.Pipe2(start, result.FlatMap(…), result.Map(…))</code>, then <code>.Get()</code>. ParsePort can fail, so FlatMap; formatting can't, so Map.</p></details>
+</div>
+
+<h2>7 · Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/result.go"><code>result.go</code> in samber/mo</a>. Read <code>TupleToResult</code>, <code>Get</code> and <code>FlatMap</code>; they're a few lines each. Compare the <a href="../reference/option.html">Option sheet</a> side by side with the new <a href="../reference/result.html">Result sheet</a>.</p>
+
+<p class="callout">Anything unclear? Ask your teacher (Claude): "when should I not use Result?", "how do I wrap errors with context?", or push your attempt to a branch for review.</p>
+
+<p class="note">Next likely lesson: <code>Either[L, R]</code>, for when "the other case" isn't an error, plus converting between Option, Result and Either.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>
