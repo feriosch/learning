@@ -127,3 +127,28 @@ pre.hl .ln { display:block; padding-left:var(--hang); text-indent:calc(-1 * var(
 @media (min-width: 72rem) {
   main > pre { margin-left:-6rem; margin-right:-6rem; }
 }
+
+/* ---------- lab (lab.js): pick inputs, see verified output ---------- */
+figure.lab { margin:1.8rem 0; padding:1rem 1.1rem; border:1px solid var(--rule); background:#fffdf3; transition: border-color .3s, box-shadow .3s; }
+figure.lab.danger { border-color:var(--bad); box-shadow:0 0 0 3px rgba(179,38,30,.12); }
+.lab-picker { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-bottom:.55rem; }
+.lab-label { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); min-width:6.5rem; }
+.lab-picker button { font:inherit; border:1px solid var(--rule); background:var(--paper); border-radius:6px; padding:.15rem .5rem; cursor:pointer; transition: background .2s, border-color .2s, transform .15s; }
+.lab-picker button code { background:none !important; font-size:13px; }
+.lab-picker button:hover { border-color:var(--accent); }
+.lab-picker button.on { background:var(--accent); border-color:var(--accent); color:#fff; transform:translateY(-1px); }
+.lab-code { margin:.8rem 0 .6rem; }
+.lab-code mark { background:#d7ecf1; color:var(--ink); border-radius:3px; padding:0 .15em; }
+.lab-out { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; }
+.lab-arrow { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+.lab-arrow::after { content:" ⟶"; }
+.lab-result { font-size:15px; padding:.35rem .6rem !important; border:1px solid var(--good); background:#eef6ee !important; border-radius:6px; }
+.danger .lab-result { border-color:var(--bad); background:#fbeceb !important; }
+.lab-result.flip { animation: flip-in .4s ease-out; }
+@keyframes flip-in { from { opacity:0; transform:rotateX(70deg); } to { opacity:1; transform:none; } }
+.lab-warn { margin:.6rem 0 0; font-size:.88rem; color:var(--bad); min-height:1.3em; opacity:0; transition: opacity .3s; }
+.lab-warn.on { opacity:1; }
+.chip { display:inline-block; font:13px ui-monospace,Menlo,monospace; padding:.3rem .55rem; border:1px solid var(--rule); border-radius:6px; background:#fff; vertical-align:middle; animation: box-in .4s ease-out; }
+.chip.db::before { content:"DB "; font:600 10px system-ui,sans-serif; color:var(--muted); }
+.chip.null { color:var(--muted); font-style:italic; }
+@media print { .lab-picker button:not(.on) { display:none; } }

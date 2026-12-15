@@ -102,6 +102,26 @@ greet(mo.None[string]())    // "hi stranger"</pre>
 <pre>greeting(nonEmpty(trimmed(mo.Some("  bo "))))   // Some("hi bo")
 // Pipe3(x, a, b, c) is exactly c(b(a(x)))</pre>
 <p class="note">All examples run as Go example tests against mo v1.17.0.</p>
+
+<h3>JSON (taught in <a href="../lessons/0004-option-in-json-and-databases.html">Lesson 0004</a>)</h3>
+<table>
+<tr><th>Go value</th><th><code>json:"n"</code></th><th><code>,omitempty</code></th><th><code>,omitzero</code></th></tr>
+<tr><td><code>Some("gopher")</code></td><td><code>{"n":"gopher"}</code></td><td><code>{"n":"gopher"}</code></td><td><code>{"n":"gopher"}</code></td></tr>
+<tr><td><code>Some("")</code></td><td><code>{"n":""}</code></td><td><code>{"n":""}</code></td><td><code>{}</code> <strong>lost!</strong></td></tr>
+<tr><td><code>None</code></td><td><code>{"n":null}</code></td><td><code>{"n":null}</code></td><td><code>{}</code></td></tr>
+</table>
+<table>
+<tr><th>Decoding</th><th>gives</th></tr>
+<tr><td><code>{}</code> or <code>{"n":null}</code></td><td>None (can't tell them apart)</td></tr>
+<tr><td><code>{"n":""}</code></td><td><code>Some("")</code></td></tr>
+<tr><td>wrong JSON type</td><td><code>json.Unmarshal</code> error</td></tr>
+</table>
+
+<h3>Databases (<code>database/sql</code>)</h3>
+<pre>var nick mo.Option[string]
+err := row.Scan(&amp;nick)              // NULL → None, value → Some
+db.Exec(`UPDATE … SET nickname = ?`, mo.None[string]())  // None → NULL</pre>
+<p class="note">Option implements sql.Scanner and driver.Valuer. Verified with SQLite and Go 1.24.</p>
 </main>
 <script src="../assets/code.js"></script>
 </body>

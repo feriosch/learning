@@ -72,6 +72,10 @@ timeout("soon")  // Err: time: invalid duration "soon" (original)</pre>
 <li><code>mo.Err[T](nil).Get()</code> returns a nil error.</li>
 <li><code>mo/result</code> imports testify in v1.17.0 (a leftover test).</li>
 </ul>
+<h3>JSON</h3>
+<pre>json.Marshal(mo.Ok(5))                       // {"result":5}
+json.Marshal(mo.Err[int](errors.New("boom"))) // {"error":{"message":"boom"}}</pre>
+<p>Decoding gives back a plain error built from the message: <code>errors.Is</code>/<code>As</code> on your own error types won't match.</p>
 <p class="note">Examples run as Go tests against mo v1.17.0.</p>
 </main>
 <script src="../assets/code.js"></script>
