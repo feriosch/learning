@@ -1,6 +1,6 @@
 # Learning repo
 
-One folder per topic, each a course built with the `/mattpocock-skills:teach` skill (the learner starts it; it can't be auto-invoked). Current course: `go-samber-mo/` (samber/mo, pinned in its `go.mod`); its entry page is `go-samber-mo/index.html`.
+One folder per topic, each a course built with the `/mattpocock-skills:teach` skill (the learner starts it; it can't be auto-invoked). Current course: `go-samber-mo/` (samber/mo, pinned in its `go.mod`); its entry page is `go-samber-mo/index.html`. A new course is also listed in the root `index.html`, the landing page of https://learning.nanders.app.
 
 Before changing a course, read its `NOTES.md`: the learner's preferences and past decisions live there, and new ones get appended there.
 
@@ -26,6 +26,10 @@ Use Playwright (headless Chromium) on every touched page:
 - No `pageerror` or console errors.
 - Save screenshots to the scratchpad, never the repo.
 - Measure layout numerically (`getBoundingClientRect`) and wait for animations before trusting a screenshot.
+
+## Hosting
+
+Every merge to `main` deploys the repo as it is to the Cloud Run service `nando-learning` (nando-server's ADR 0023), served at https://learning.nanders.app. Pages must work from any folder depth over HTTP as well as from disk: keep links relative. `deploy/check.sh <url>` checks a running copy; CI runs it on every PR. `deploy/setup-gcp.sh` is the one-off GCP setup the Owner ran.
 
 ## Git
 
