@@ -39,10 +39,18 @@
     const caption = fig.querySelector('.rw-caption');
     let run = 0;
 
+    let at = null;
+    const place = () => {
+      if (!at) return;
+      const dot = lane[at.where][at.col].querySelector('.rw-dot');
+      const d = dot.getBoundingClientRect(), bd = board.getBoundingClientRect();
+      token.style.left = d.left - bd.left + d.width / 2 + 'px';
+      token.style.top = d.top - bd.top + d.height / 2 + 'px';
+    };
+    new ResizeObserver(place).observe(board); // window resizes and values that wrap both move the dots
     const move = (col, where, value) => {
-      const cell = lane[where][col], dot = cell.querySelector('.rw-dot');
-      token.style.left = cell.offsetLeft + dot.offsetLeft + dot.offsetWidth / 2 + 'px';
-      token.style.top = cell.offsetTop + dot.offsetTop + dot.offsetHeight / 2 + 'px';
+      const cell = lane[where][col];
+      at = { col, where }; place();
       token.className = 'rw-token ' + where;
       if (value !== undefined) { const v = cell.querySelector('.rw-v'); v.textContent = value; cell.classList.add('shown'); }
     };
