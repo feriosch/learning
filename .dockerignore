@@ -1,0 +1,2 @@
+# Dotfiles (.git, .github, .claude) stay out of the site; everything else is public in the repo anyway.
+.*

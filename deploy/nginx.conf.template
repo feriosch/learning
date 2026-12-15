@@ -1,0 +1,21 @@
+# Rendered by the nginx image's envsubst step; Cloud Run sets PORT.
+server {
+    listen ${PORT};
+    root /usr/share/nginx/html;
+    # Cloud Run's port isn't the public one, so redirects (go-samber-mo -> go-samber-mo/) stay relative.
+    absolute_redirect off;
+    charset utf-8;
+
+    gzip on;
+    gzip_types text/css application/javascript text/plain image/svg+xml;
+
+    # A types block replaces the inherited map, so mime.types comes back first.
+    # Courses link their MISSION.md, NOTES.md and so on: show them as text, not a download.
+    include /etc/nginx/mime.types;
+    types { text/plain md; }
+
+    # Lessons have no hashed names, so the browser asks every time and a fix shows at once.
+    add_header Cache-Control "no-cache" always;
+    # A personal study site: keep it out of search engines.
+    add_header X-Robots-Tag "noindex" always;
+}
