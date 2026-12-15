@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>samber/mo course</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Home · <a href="MISSION.md">Mission</a> · <a href="RESOURCES.md">Resources</a></nav>
+<h1>samber/mo, for your own Go project</h1>
+<p class="subtitle">Option, Result and Either: reading them, choosing between them, and using them with real data.</p>
+
+<h2>Review: questions you missed</h2>
+<p id="review-intro"></p>
+<p class="score"></p>
+<form class="quiz" id="review"></form>
+<p><button type="button" id="review-clear" class="sb-show" hidden>Clear the review list</button></p>
+
+<h2>Lessons</h2>
+<ol class="course-list">
+<li><a href="lessons/0001-option-reading-the-brackets.html"><strong>Option[T]: reading the brackets</strong></a>
+  <span>Generics just enough to read mo; Some, None, Map vs FlatMap. <em>Box diagram, pipe builder, railway.</em></span></li>
+<li><a href="lessons/0002-result-errors-as-values.html"><strong>Result[T]: errors as values</strong></a>
+  <span>(T, error) as one value; first error wins; the boundary rule. <em>Railway, pipe builder, drag-to-order.</em></span></li>
+<li><a href="lessons/0003-either-and-picking-the-type.html"><strong>Either[L, R], and picking the right type</strong></a>
+  <span>Two legitimate cases; Option vs Result vs Either vs plain Go. <em>23 questions, pipe builder.</em></span></li>
+<li><a href="lessons/0004-option-in-json-and-databases.html"><strong>Option in real data: JSON and databases</strong></a>
+  <span>omitzero's trap, missing vs null, NULL ⟷ None. <em>JSON labs, database diagram.</em></span></li>
+</ol>
+
+<h2>Cheat sheets</h2>
+<ul class="course-list">
+<li><a href="reference/option.html"><strong>Option[T]</strong></a> <span>build, read, transform, JSON, databases</span></li>
+<li><a href="reference/result.html"><strong>Result[T]</strong></a> <span>build, read, transform, JSON</span></li>
+<li><a href="reference/either.html"><strong>Either[L, R]</strong></a> <span>which type to pick, build, read, convert</span></li>
+</ul>
+<p class="note">Everything in this course is checked against mo v1.17.0 and Go 1.24. Questions, confusion, or a lesson idea? Ask your teacher (Claude).</p>
+</main>
+<script>
+// Fill the review list before quiz.js wires up the questions.
+(() => {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem('samber-mo-course:missed')) || {}; } catch { /* storage blocked */ }
+  const ids = Object.keys(all).sort((a, b) => all[a].at - all[b].at);
+  const intro = document.getElementById('review-intro');
+  if (!ids.length) {
+    intro.textContent = 'Nothing to review yet. Questions you miss on the first try in any lesson show up here, so you can retry them later. Answer one right on the first try and it leaves the list.';
+    document.querySelectorAll('.score').forEach(e => e.remove());
+    return;
+  }
+  intro.textContent = `${ids.length} question${ids.length > 1 ? 's' : ''} you missed, oldest first. Get one right on the first try and it leaves the list.`;
+  const form = document.getElementById('review');
+  ids.forEach((id, n) => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = all[id].html;
+    const fs = tmp.firstElementChild;
+    fs.dataset.reviewId = id;
+    fs.querySelectorAll('input').forEach(i => { i.name = 'review-' + n; });
+    const from = document.createElement('a');
+    from.className = 'review-from'; from.href = 'lessons/' + all[id].page; from.textContent = 'from ' + all[id].lesson;
+    fs.querySelector('legend').append(' ', from);
+    form.append(fs);
+  });
+  const clear = document.getElementById('review-clear');
+  clear.hidden = false;
+  clear.onclick = () => { localStorage.removeItem('samber-mo-course:missed'); location.reload(); };
+})();
+</script>
+<script src="assets/quiz.js"></script>
+<script src="assets/fx.js"></script>
+<script src="assets/code.js"></script>
+</body>
+</html>

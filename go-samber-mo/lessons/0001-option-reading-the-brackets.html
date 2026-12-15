@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<nav class="course">samber/mo course · Lesson 0001 · <a href="../reference/option.html">Option cheat sheet</a> · <a href="../MISSION.md">Mission</a></nav>
+<nav class="course"><a href="../index.html">samber/mo course</a> · Lesson 0001 · <a href="../reference/option.html">Option cheat sheet</a> · <a href="../MISSION.md">Mission</a></nav>
 
 <h1>Option[T]: reading the brackets</h1>
 <p class="subtitle">One win: replace a <code>(T, bool)</code> return with <code>mo.Option[T]</code>, unwrap it safely, and transform it into another type.</p>
@@ -120,6 +120,11 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <p>This is <code>NicknameLength</code> as a pipeline. Pick a user and watch where the value leaves the track.</p>
 <figure class="railway" data-config="{&quot;top&quot;: &quot;Some&quot;, &quot;bottom&quot;: &quot;None&quot;, &quot;steps&quot;: [&quot;FindUser(id)&quot;, &quot;option.FlatMap(nickname)&quot;, &quot;option.Map(len)&quot;], &quot;inputs&quot;: [{&quot;label&quot;: &quot;id = 1&quot;, &quot;trace&quot;: [&quot;Some(User 1)&quot;, &quot;Some(\&quot;gopher\&quot;)&quot;, &quot;Some(6)&quot;]}, {&quot;label&quot;: &quot;id = 2 (no nickname)&quot;, &quot;trace&quot;: [&quot;Some(User 2)&quot;, {&quot;b&quot;: &quot;None&quot;}]}, {&quot;label&quot;: &quot;id = 99 (unknown)&quot;, &quot;trace&quot;: [{&quot;b&quot;: &quot;None&quot;}]}]}"></figure>
 
+<h2>Spot the bug</h2>
+<p>Each snippet has one bug. Some don't compile; others compile and quietly do the wrong thing. Everything shown under "what really happens" came from running the code.</p>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func FindUser(id int) mo.Option[User] {&quot;, &quot;    u := users[id]&quot;, &quot;    return mo.Some(u)&quot;, &quot;}&quot;], &quot;bug&quot;: [1, 2], &quot;happens&quot;: &quot;FindUser(99).IsPresent() == true   // Some(User{0, None})&quot;, &quot;why&quot;: &quot;mo.Some never checks anything. A missing key gives an empty User{}, and Some wraps it anyway. The map lookup&#x27;s ok has to decide.&quot;, &quot;fix&quot;: {&quot;from&quot;: [1, 2], &quot;to&quot;: [&quot;u, ok := users[id]&quot;, &quot;return mo.TupleToOption(u, ok)&quot;]}}"></figure>
+<figure class="spotbug" data-config="{&quot;lines&quot;: [&quot;func NicknameLength(id int) mo.Option[int] {&quot;, &quot;    return option.Pipe2(&quot;, &quot;        FindUser(id),&quot;, &quot;        option.Map(func(u User) mo.Option[string] { return u.Nickname }),&quot;, &quot;        option.Map(func(s string) int { return len(s) }),&quot;, &quot;    )&quot;, &quot;}&quot;], &quot;bug&quot;: [3], &quot;happens&quot;: &quot;compile error: in call to option.Pipe2, type func(opt mo.Option[string]) mo.Option[int] of option.Map(func(s string) int {\u2026}) does not match inferred type func(mo.Option[mo.Option[string]]) mo.Option[C] for func(mo.Option[B]) mo.Option[C]&quot;, &quot;why&quot;: &quot;The compiler complains about the last step, but the cause is one line earlier: that function already returns an Option, so option.Map nests it into Option[Option[string]].&quot;, &quot;fix&quot;: {&quot;from&quot;: [3], &quot;to&quot;: [&quot;option.FlatMap(func(u User) mo.Option[string] { return u.Nickname }),&quot;]}}"></figure>
+
 <h2>5 · Read next</h2>
 <p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/option.go"><code>option.go</code> in samber/mo</a>. It's short and readable; skim the methods you used today. Then the official <a href="https://go.dev/doc/tutorial/generics">generics tutorial</a> if the brackets still feel foreign.</p>
 
@@ -128,10 +133,11 @@ length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
 <p class="note">Next: <a href="0002-result-errors-as-values.html">Lesson 0002 · Result[T]: errors as values</a>. See also: <a href="../reference/option.html">Option cheat sheet</a>.</p>
 </main>
 <script src="../assets/quiz.js"></script>
+<script src="../assets/code.js"></script>
 <script src="../assets/railway.js"></script>
 <script src="../assets/stepper.js"></script>
 <script src="../assets/pipelab.js"></script>
+<script src="../assets/spotbug.js"></script>
 <script src="../assets/fx.js"></script>
-<script src="../assets/code.js"></script>
 </body>
 </html>

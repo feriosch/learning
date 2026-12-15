@@ -168,3 +168,40 @@ figure.pipelab.danger { border-color:#b7791f; box-shadow:0 0 0 3px rgba(183,121,
 .pl-err { display:block; margin-top:.35rem; font-size:12.5px; white-space:pre-wrap; background:rgba(255,255,255,.6) !important; padding:.35rem .5rem !important; }
 figure.pl-rail { margin:.9rem 0 0; padding:.8rem 0 0; border:none; border-top:1px dashed var(--rule); background:none; }
 .pl-progress { font-size:.78rem; color:var(--muted); font-style:italic; margin:.6rem 0 0; }
+.pl-order { list-style:none; padding:0; margin:0 0 .4rem; }
+.pl-order li { display:flex; align-items:center; gap:.55rem; padding:.35rem .5rem; margin:.3rem 0; background:#fff; border:1px solid var(--rule); border-radius:6px; cursor:grab; transition: transform .2s, box-shadow .2s, border-color .2s; }
+.pl-order li:hover { border-color:var(--accent); }
+.pl-order li.dragging { opacity:.45; }
+.pl-order li.over { box-shadow:0 -3px 0 var(--accent); }
+.pl-order li.moved { animation: box-in .35s ease-out; }
+.pl-order code { flex:1; background:none !important; font-size:13.5px; }
+.pl-handle { color:var(--muted); font-size:1.1rem; }
+.pl-n { font:600 .75rem system-ui,sans-serif; color:var(--muted); width:1.1rem; }
+.pl-order button { font:inherit; border:1px solid var(--rule); background:var(--paper); border-radius:4px; width:1.9rem; cursor:pointer; }
+.pl-order button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+.pl-order button:disabled { opacity:.3; cursor:default; }
+
+/* ---------- spot the bug (spotbug.js) ---------- */
+figure.spotbug { margin:1.8rem 0; padding:1rem 1.1rem; border:1px solid var(--rule); background:#fffdf3; }
+.sb-prompt { margin:0 0 .6rem; font-style:italic; color:var(--muted); }
+.sb-code { background:var(--code); border-left:3px solid var(--accent); padding:.6rem 0; }
+.sb-line { display:block; width:100%; text-align:left; font:15px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace; white-space:pre-wrap;
+  padding:0 1rem 0 calc(1rem + var(--hang)); text-indent:calc(-1 * var(--hang)); border:none; background:none; color:var(--ink); cursor:pointer; transition: background .15s; }
+.sb-line:hover { background:rgba(0,117,143,.1); }
+.sb-line.wrong { background:rgba(179,38,30,.12); animation: shake .4s ease-in-out; }
+.sb-line.right { background:rgba(46,125,50,.18); box-shadow:inset 3px 0 0 var(--good); animation: pop .35s ease-out; }
+.sb-msg { min-height:1.4em; margin:.6rem 0 0; font-size:.92rem; }
+.sb-msg.good { color:var(--good); } .sb-msg.bad { color:var(--bad); }
+.sb-show { font:inherit; font-size:.85rem; margin-left:.4rem; padding:.1rem .6rem; border:1px solid var(--bad); color:var(--bad); background:none; border-radius:999px; cursor:pointer; }
+.sb-reveal.in { animation: fb-in .4s ease-out; }
+.sb-reveal p { margin:.6rem 0 .3rem; font-size:.95rem; }
+.sb-happens { display:block; padding:.4rem .6rem !important; background:#f8e1df !important; color:var(--bad); white-space:pre-wrap; font-size:13px; }
+.sb-diff .del { display:block; color:var(--bad); background:rgba(179,38,30,.08); }
+.sb-diff .add { display:block; color:var(--good); background:rgba(46,125,50,.1); }
+@media print { .sb-reveal { display:block !important; } }
+
+/* ---------- course home (index.html) ---------- */
+.course-list { padding-left:1.4rem; }
+.course-list li { margin:.7rem 0; }
+.course-list span { display:block; font-size:.9rem; color:var(--muted); }
+.review-from { font-size:.75rem; margin-left:.4rem; font-style:italic; }
