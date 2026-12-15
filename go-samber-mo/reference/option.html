@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · mo.Option[T]</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Reference · taught in <a href="../lessons/0001-option-reading-the-brackets.html">Lesson 0001</a></nav>
+<h1>mo.Option[T]</h1>
+<p class="subtitle">A value that may be absent. Zero value is None. (mo v1.17.0, <a href="https://pkg.go.dev/github.com/samber/mo#Option">pkg.go.dev</a>)</p>
+
+<h3>Build</h3>
+<table>
+<tr><td><code>mo.Some(v)</code></td><td>present</td></tr>
+<tr><td><code>mo.None[T]()</code></td><td>absent; T must be explicit</td></tr>
+<tr><td><code>mo.TupleToOption(v, ok)</code></td><td>from map lookups, type asserts, <code>(T, bool)</code></td></tr>
+<tr><td><code>mo.PointerToOption(p)</code></td><td>nil → None</td></tr>
+<tr><td><code>mo.EmptyableToOption(v)</code></td><td>zero value → None (loses real 0 / "")</td></tr>
+</table>
+
+<h3>Read</h3>
+<table>
+<tr><td><code>.IsPresent()</code> <code>.IsAbsent()</code></td><td>aliases: <code>IsSome</code>, <code>IsNone</code></td></tr>
+<tr><td><code>.Get()</code></td><td><code>(T, bool)</code>; back to plain Go</td></tr>
+<tr><td><code>.OrElse(x)</code></td><td>value or x</td></tr>
+<tr><td><code>.OrEmpty()</code></td><td>value or zero value</td></tr>
+<tr><td><code>.MustGet()</code></td><td>value or <strong>panic</strong></td></tr>
+<tr><td><code>.ToPointer()</code></td><td>value pointer or nil</td></tr>
+</table>
+
+<h3>Transform, same type (methods)</h3>
+<table>
+<tr><td><code>.MapValue(func(T) T)</code></td><td>plain map</td></tr>
+<tr><td><code>.Map(func(T) (T, bool))</code></td><td>false → None</td></tr>
+<tr><td><code>.FlatMap(func(T) Option[T])</code></td><td>mapper decides presence</td></tr>
+<tr><td><code>.ForEach(func(T))</code></td><td>side effect if present</td></tr>
+</table>
+
+<h3>Transform, new type (package <code>github.com/samber/mo/option</code>)</h3>
+<pre>option.Map(func(I) O)(opt)              // Option[I] → Option[O]
+option.FlatMap(func(I) mo.Option[O])(opt)
+option.Pipe3(opt, step1, step2, step3)  // chain steps</pre>
+<p class="note">Why functions, not methods: Go methods cannot declare their own type parameters.</p>
+</main>
+</body>
+</html>

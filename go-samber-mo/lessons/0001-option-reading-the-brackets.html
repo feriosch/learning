@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0001 · Option[T]: reading the brackets</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Lesson 0001 · <a href="../reference/option.html">Option cheat sheet</a> · <a href="../MISSION.md">Mission</a></nav>
+
+<h1>Option[T]: reading the brackets</h1>
+<p class="subtitle">One win: replace a <code>(T, bool)</code> return with <code>mo.Option[T]</code>, unwrap it safely, and transform it into another type.</p>
+
+<p>Your project will have values that may be missing: a config field, a user's nickname, a cache hit. Go's usual answers are <code>*T</code> (nil-panics waiting to happen) or <code>(T, bool)</code> (easy to ignore the bool). <code>mo.Option[T]</code> puts presence <em>in the type</em>. To use it you need just enough generics to read its signatures, so we start there.</p>
+
+<h2>1 · The generics you need (only three things)</h2>
+
+<h3>A type with a type parameter</h3>
+<pre>type Option[T any] struct {
+    isPresent bool
+    value     T
+}</pre>
+<p><code>T</code> is a placeholder; <code>any</code> is its <em>constraint</em> (anything goes). <code>Option[string]</code> and <code>Option[int]</code> are two distinct concrete types (<a href="https://github.com/samber/mo/blob/main/option.go">source</a>, <a href="https://go.dev/doc/tutorial/generics">Go tutorial</a>).</p>
+
+<h3>Type inference, and when it can't help</h3>
+<pre>mo.Some(42)        // T inferred as int from the argument
+mo.None[int]()     // no argument, nothing to infer: say T yourself</pre>
+
+<h3>Methods can't add type parameters</h3>
+<pre>func (o Option[T]) Map(mapper func(T) (T, bool)) Option[T]</pre>
+<p>A method can only use the <code>T</code> its receiver already has. So <code>.Map</code> can never turn <code>Option[int]</code> into <code>Option[string]</code>. That is a rule of Go, not a <code>mo</code> quirk (<a href="https://go.googlesource.com/proposal/+/refs/heads/master/design/43651-type-parameters.md#No-parameterized-methods">proposal: no parameterized methods</a>). <code>mo</code>'s answer is the <code>option</code> sub-package, whose <em>functions</em> can declare new parameters:</p>
+<pre>// package option
+func Map[I any, O any](f func(I) O) func(mo.Option[I]) mo.Option[O]
+
+length := option.Map(func(s string) int { return len(s) })
+length(mo.Some("gopher"))   // Some(6), an Option[int]</pre>
+<p>Note the shape: <code>option.Map(f)</code> returns a <em>function</em> you then call on the Option.</p>
+
+<h2>2 · Option in four moves</h2>
+<table>
+<tr><th>Build</th><td><code>mo.Some(v)</code>, <code>mo.None[T]()</code>, <code>mo.TupleToOption(v, ok)</code>, <code>mo.PointerToOption(p)</code></td></tr>
+<tr><th>Check</th><td><code>.IsPresent()</code> / <code>.IsAbsent()</code></td></tr>
+<tr><th>Unwrap</th><td><code>.Get()</code> → <code>(T, bool)</code>; <code>.OrElse(fallback)</code>; <code>.MustGet()</code> panics if None</td></tr>
+<tr><th>Transform</th><td>same type: <code>.Map</code>, <code>.FlatMap</code>; new type: <code>option.Map</code>, <code>option.FlatMap</code></td></tr>
+</table>
+
+<h3>Three things that surprise people</h3>
+<ul>
+<li><strong>The zero value is None.</strong> <code>var o mo.Option[string]</code> is absent. A struct field you never set is None, not "Some empty string".</li>
+<li><strong><code>.Map</code>'s mapper returns <code>(T, bool)</code></strong>, and <code>false</code> turns the result into None. <code>mo.Some(4).Map(func(v int) (int, bool) { return v*2, v &gt; 10 })</code> is None. Use <code>.MapValue</code> for a plain <code>func(T) T</code>.</li>
+<li><strong><code>mo.EmptyableToOption(0)</code> is None.</strong> It treats every zero value as missing, so a real <code>0</code> or <code>""</code> is lost. Prefer <code>TupleToOption</code> when you have an <code>ok</code>.</li>
+</ul>
+<p class="note">All three verified by running them against mo v1.17.0.</p>
+
+<h2>3 · Check yourself</h2>
+<p>Answer from memory before scrolling back up. Feedback is instant.</p>
+<form class="quiz">
+<fieldset data-answer="a" data-why="None has no argument, so Go has nothing to infer T from; write mo.None[int]().">
+<legend>Why does <code>mo.None()</code> alone fail to compile?</legend>
+<label><input type="radio" name="q1" value="a"> Nothing to infer from</label>
+<label><input type="radio" name="q1" value="b"> None requires an argument</label>
+<label><input type="radio" name="q1" value="c"> Option is an interface</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Option is a struct whose isPresent field defaults to false.">
+<legend>What is <code>var o mo.Option[string]</code>?</legend>
+<label><input type="radio" name="q2" value="a"> Some of empty string</label>
+<label><input type="radio" name="q2" value="b"> A None option value</label>
+<label><input type="radio" name="q2" value="c"> A nil pointer value</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="The mapper returned (8, false); false means None.">
+<legend><code>mo.Some(4).Map(func(v int) (int, bool) { return v*2, v &gt; 10 })</code> gives?</legend>
+<label><input type="radio" name="q3" value="a"> Some(8), bool is ignored</label>
+<label><input type="radio" name="q3" value="b"> Some(4), mapping skipped silently</label>
+<label><input type="radio" name="q3" value="c"> None, because false returned</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="A method may only use its receiver's type parameters, so it cannot introduce the output type O.">
+<legend>Why is cross-type mapping a package function, <code>option.Map</code>, not a method?</legend>
+<label><input type="radio" name="q4" value="a"> Methods are slower than functions</label>
+<label><input type="radio" name="q4" value="b"> Methods can't declare type parameters</label>
+<label><input type="radio" name="q4" value="c"> Packages hide the receiver type</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Some(0) is present; OrElse only falls back on None. (EmptyableToOption is the one that treats 0 as missing.)">
+<legend><code>mo.Some(0).OrElse(9)</code> returns?</legend>
+<label><input type="radio" name="q5" value="a"> 0, value is present</label>
+<label><input type="radio" name="q5" value="b"> 9, zero means absent</label>
+<label><input type="radio" name="q5" value="c"> panics, zero is invalid</label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>4 · Do it: the exercise</h2>
+<div class="box">
+<p>Open <code>exercises/0001-option/users.go</code> and replace the three <code>panic("TODO")</code>s. Then, from the <code>go-samber-mo</code> folder:</p>
+<pre>go test ./exercises/0001-option/</pre>
+<p>Green tests are your feedback. Each function practises one move: <strong>build</strong> from <code>(v, ok)</code>, <strong>unwrap</strong> with a fallback, <strong>transform</strong> across types.</p>
+<details><summary>Stuck on NicknameLength?</summary>
+<p><code>FindUser</code> gives <code>Option[User]</code>. A <code>User</code>'s <code>Nickname</code> is itself an Option, so going User → nickname needs <code>option.FlatMap</code> (it returns an Option, and you don't want <code>Option[Option[string]]</code>). Then <code>option.Map</code> takes string → int.</p></details>
+</div>
+
+<h2>5 · Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://github.com/samber/mo/blob/main/option.go"><code>option.go</code> in samber/mo</a>. It's short and readable; skim the methods you used today. Then the official <a href="https://go.dev/doc/tutorial/generics">generics tutorial</a> if the brackets still feel foreign.</p>
+
+<p class="callout">Anything unclear? Ask your teacher (Claude) a follow-up: "why does FlatMap exist?", "when would I not use Option?", or paste your exercise attempt for review.</p>
+
+<p class="note">Next likely lesson: <code>Result[T]</code>, the <code>(T, error)</code> counterpart, and converting at your project's boundaries. See also: <a href="../reference/option.html">Option cheat sheet</a>.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

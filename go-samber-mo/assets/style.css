@@ -1,0 +1,29 @@
+/* Shared course stylesheet: every lesson and reference page links this. */
+:root { --ink:#1d1d1b; --muted:#6b6b66; --accent:#00758f; --paper:#fffff8; --rule:#ddd8c4; --good:#2e7d32; --bad:#b3261e; --code:#f4f1e6; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:19px/1.6 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; }
+main { max-width: 40rem; margin: 3rem auto 5rem; padding: 0 1.25rem; }
+h1 { font-weight:400; font-size:2.2rem; line-height:1.2; margin:0 0 .3rem; }
+h2 { font-weight:400; font-style:italic; font-size:1.45rem; margin:2.4rem 0 .6rem; }
+h3 { font-size:1rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:1.8rem 0 .4rem; }
+.subtitle { color:var(--muted); font-style:italic; margin:0 0 2rem; }
+a { color:var(--accent); }
+code, pre { font:15px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+:not(pre) > code { background:var(--code); padding:.05em .3em; border-radius:3px; }
+pre { background:var(--code); padding:.9rem 1rem; overflow-x:auto; border-left:3px solid var(--accent); }
+.note { font-size:.85rem; color:var(--muted); border-top:1px solid var(--rule); padding-top:.5rem; }
+.callout { border-left:3px solid var(--rule); padding:.2rem 1rem; margin:1.4rem 0; font-style:italic; }
+.box { border:1px solid var(--rule); padding:1rem 1.2rem; margin:1.5rem 0; }
+nav.course { font-size:.85rem; color:var(--muted); margin-bottom:2rem; }
+table { border-collapse:collapse; width:100%; font-size:.9rem; margin:1rem 0; }
+th, td { text-align:left; padding:.35rem .5rem; border-bottom:1px solid var(--rule); vertical-align:top; }
+th { font-weight:600; }
+/* quiz.js */
+.quiz { margin:1.5rem 0; }
+.quiz fieldset { border:1px solid var(--rule); margin:0 0 1rem; padding:.8rem 1rem; }
+.quiz legend { padding:0 .4rem; }
+.quiz label { display:block; cursor:pointer; padding:.15rem 0; }
+.quiz .fb { font-size:.9rem; margin-top:.4rem; min-height:1.2em; }
+.quiz .fb.good { color:var(--good); } .quiz .fb.bad { color:var(--bad); }
+details { margin:1rem 0; } summary { cursor:pointer; color:var(--accent); }
+@media print { body { background:#fff; font-size:12pt; } main { margin:0; max-width:none; } pre { border-left-color:#999; } .quiz .fb, summary { display:none; } details { display:block; } }
