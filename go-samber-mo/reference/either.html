@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference · mo.Either[L, R]</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Reference · taught in <a href="../lessons/0003-either-and-picking-the-type.html">Lesson 0003</a> · see also <a href="option.html">Option</a>, <a href="result.html">Result</a></nav>
+<h1>mo.Either[L, R]</h1>
+<p class="subtitle">One of two legitimate values. Right is the main case. Zero value is <strong>Right</strong>. (mo v1.17.0, <a href="https://pkg.go.dev/github.com/samber/mo#Either">pkg.go.dev</a>)</p>
+
+<h3>Which type?</h3>
+<table>
+<tr><td>missing is normal, no reason needed</td><td><code>Option[T]</code></td></tr>
+<tr><td>can fail, and the reason matters</td><td><code>Result[T]</code></td></tr>
+<tr><td>two valid shapes, neither an error</td><td><code>Either[L, R]</code></td></tr>
+<tr><td>exported API that other Go code calls</td><td><code>(T, error)</code> / <code>(T, bool)</code></td></tr>
+</table>
+
+<h3>Build</h3>
+<table>
+<tr><td><code>mo.Left[L, R](v)</code></td><td>both types required</td></tr>
+<tr><td><code>mo.Right[L](v)</code></td><td>R inferred from v</td></tr>
+</table>
+
+<h3>Read</h3>
+<table>
+<tr><td><code>.IsLeft()</code> <code>.IsRight()</code></td><td></td></tr>
+<tr><td><code>.Left()</code> <code>.Right()</code></td><td><code>(value, ok)</code>: safe branching</td></tr>
+<tr><td><code>.LeftOrElse(x)</code> <code>.RightOrElse(x)</code></td><td>value or fallback</td></tr>
+<tr><td><code>.MustLeft()</code> <code>.MustRight()</code></td><td>value or <strong>panic</strong></td></tr>
+<tr><td><code>.Unpack()</code></td><td>both; can't tell Left("") from Right(0)</td></tr>
+<tr><td><code>.Swap()</code></td><td><code>Either[R, L]</code></td></tr>
+</table>
+
+<h3>Transform</h3>
+<table>
+<tr><td><code>.MapRight(func(R) Either[L, R])</code></td><td>method: really a FlatMap, same type</td></tr>
+<tr><td><code>.MapLeft(func(L) Either[L, R])</code></td><td>same, on the Left</td></tr>
+<tr><td><code>either.MapRight[L](func(R) R2)(e)</code></td><td>true map, may change type; write L</td></tr>
+<tr><td><code>either.FlatMapRight[L](func(R) Either[L, R2])(e)</code></td><td>step that may switch sides</td></tr>
+</table>
+
+<h3>Branch safely</h3>
+<pre>if path, ok := t.Left(); ok {
+    return "unix:" + path
+}
+return fmt.Sprintf("tcp:%d", t.MustRight())  // safe: we know it's Right</pre>
+
+<h3>Convert</h3>
+<pre>r.ToEither()                 // Result[T] → Either[error, T]
+
+v, ok := opt.Get()           // Option[T] → Result[T]: no helper,
+if !ok {                     // you supply the reason
+    return mo.Errf[int]("PORT not set")
+}
+return mo.Ok(v)</pre>
+<p class="note">Examples verified against mo v1.17.0. <code>mo/either</code> also imports testify in v1.17.0, like <code>mo/result</code>.</p>
+</main>
+</body>
+</html>

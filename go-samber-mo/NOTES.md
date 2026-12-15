@@ -8,3 +8,4 @@
 - Lesson 0001 exercise: got stuck, asked for the answer. Misconception seen: thought `mo.Some(x)` checks presence; tried the method `.FlatMap` to change types. So lesson 0002 opens with retrieval on those, gives numbered steps per function, and a worked example of the same shape before the exercise (fade the scaffolding later).
 - Asked good "why" questions (why FlatMap, why the double brackets): enjoys the reasoning behind the API. Keep explaining design choices.
 - Repo only allows squash merges. Work on a branch from main, PR into main.
+- Prefers choosing between code snippets in the HTML over writing code in exercise files (asked at lesson 0003), and wants many questions. From 0003 on: practice = code-choice quizzes (`assets/quiz.js` supports `<pre>` in answers and a first-try score). Verify every snippet: wrong options must fail for the stated reason.

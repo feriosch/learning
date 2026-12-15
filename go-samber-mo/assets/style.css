@@ -27,3 +27,9 @@ th { font-weight:600; }
 .quiz .fb.good { color:var(--good); } .quiz .fb.bad { color:var(--bad); }
 details { margin:1rem 0; } summary { cursor:pointer; color:var(--accent); }
 @media print { body { background:#fff; font-size:12pt; } main { margin:0; max-width:none; } pre { border-left-color:#999; } .quiz .fb, summary { display:none; } details { display:block; } }
+/* code-choice quizzes: a <pre> inside an answer label */
+.quiz label:has(pre) { display:flex; gap:.6rem; align-items:flex-start; margin:.4rem 0; }
+.quiz label:has(pre) input { margin-top:1rem; }
+.quiz label pre { flex:1; margin:0; border-left-color:var(--rule); }
+.quiz label:has(input:checked) pre { border-left-color:var(--accent); }
+.score { font-style:italic; color:var(--muted); }
