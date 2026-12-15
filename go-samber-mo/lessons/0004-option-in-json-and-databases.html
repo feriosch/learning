@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0004 · Option in real data: JSON and databases</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+<nav class="course">samber/mo course · Lesson 0004 · <a href="0003-either-and-picking-the-type.html">← 0003 Either</a> · <a href="../reference/option.html">Option cheat sheet</a> · <a href="../reference/result.html">Result</a></nav>
+
+<h1>Option in real data: JSON and databases</h1>
+<p class="subtitle">One win: put <code>mo.Option</code> in your structs, API payloads and database rows, and know the two places it silently goes wrong.</p>
+<p>Your project will read JSON and talk to a database. That's where Option earns its keep: it replaces <code>*string</code> and <code>sql.NullString</code>. It's also where its edge cases bite. Everything below was run against mo v1.17.0, with Go 1.24 and a real SQLite database.</p>
+<p class="score"></p>
+
+<h2>Round 1 · Warm-up from lessons 0001–0003</h2>
+<p>From memory first.</p>
+<form class="quiz">
+<fieldset data-answer="b" data-why="either.MapRight can&#x27;t infer L from format, so you write [string]. The method MapRight needs a function returning a whole Either.">
+<legend><span class="qn">1.</span> <code>t</code> is a <code>mo.Either[string, int]</code> and <code>format</code> is <code>func(int) string</code>. Which compiles?</legend>
+<label><input type="radio" name="q1" value="a"> <pre>either.MapRight(format)(t)</pre></label>
+<label><input type="radio" name="q1" value="b"> <pre>either.MapRight[string](format)(t)</pre></label>
+<label><input type="radio" name="q1" value="c"> <pre>t.MapRight(format)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="MapErr runs only on an Err. Returning a nil error turns it into Ok.">
+<legend><span class="qn">2.</span> What is <code>mo.Errf[int](&quot;x&quot;).MapErr(func(error) (int, error) { return 0, nil })</code>?</legend>
+<label><input type="radio" name="q2" value="a"> Ok(0)</label>
+<label><input type="radio" name="q2" value="b"> Err(x)</label>
+<label><input type="radio" name="q2" value="c"> a panic</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="EmptyableToOption treats every zero value as missing. Keep this in mind: the same zero-value idea comes back in this lesson&#x27;s JSON section.">
+<legend><span class="qn">3.</span> <code>mo.EmptyableToOption(0)</code> is…</legend>
+<label><input type="radio" name="q3" value="a"> Some(0)</label>
+<label><input type="radio" name="q3" value="b"> None</label>
+<label><input type="radio" name="q3" value="c"> a compile error</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Missing is normal and needs no reason: Option.">
+<legend><span class="qn">4.</span> A user's middle name: often missing, and that is never an error. Which type?</legend>
+<label><input type="radio" name="q4" value="a"> <pre>mo.Option[string]</pre></label>
+<label><input type="radio" name="q4" value="b"> <pre>mo.Result[string]</pre></label>
+<label><input type="radio" name="q4" value="c"> <pre>mo.Either[error, string]</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>1 · JSON: try it yourself</h2>
+<p>Option implements <code>json.Marshaler</code> and <code>json.Unmarshaler</code> (<a href="https://github.com/samber/mo/blob/main/option.go">source</a>), so it works as a struct field with no extra code. Pick a value and a tag, and watch the output change. A red border marks a trap.</p>
+<figure class="lab" data-config="{&quot;pickers&quot;: [{&quot;label&quot;: &quot;Go value&quot;, &quot;options&quot;: [&quot;mo.Some(\&quot;gopher\&quot;)&quot;, &quot;mo.Some(\&quot;\&quot;)&quot;, &quot;mo.None[string]()&quot;]}, {&quot;label&quot;: &quot;struct tag&quot;, &quot;options&quot;: [&quot;json:\&quot;nickname\&quot;&quot;, &quot;json:\&quot;nickname,omitempty\&quot;&quot;, &quot;json:\&quot;nickname,omitzero\&quot;&quot;]}], &quot;code&quot;: &quot;type User struct {\n    Nickname mo.Option[string] `{1}`\n}\n\njson.Marshal(User{Nickname: {0}})&quot;, &quot;out&quot;: {&quot;0|0&quot;: &quot;{\&quot;nickname\&quot;:\&quot;gopher\&quot;}&quot;, &quot;0|1&quot;: &quot;{\&quot;nickname\&quot;:\&quot;gopher\&quot;}&quot;, &quot;0|2&quot;: &quot;{\&quot;nickname\&quot;:\&quot;gopher\&quot;}&quot;, &quot;1|0&quot;: &quot;{\&quot;nickname\&quot;:\&quot;\&quot;}&quot;, &quot;1|1&quot;: &quot;{\&quot;nickname\&quot;:\&quot;\&quot;}&quot;, &quot;1|2&quot;: &quot;{}&quot;, &quot;2|0&quot;: &quot;{\&quot;nickname\&quot;:null}&quot;, &quot;2|1&quot;: &quot;{\&quot;nickname\&quot;:null}&quot;, &quot;2|2&quot;: &quot;{}&quot;}, &quot;warn&quot;: {&quot;1|2&quot;: &quot;Data loss: Some(\&quot;\&quot;) was dropped exactly like None. omitzero asks IsZero(), and mo&#x27;s IsZero() is true for Some of a zero value too.&quot;, &quot;2|1&quot;: &quot;Surprise: omitempty did nothing. Option is a struct, and omitempty never omits structs, so None still prints as null.&quot;}}"></figure>
+<p>And the other direction, decoding:</p>
+<figure class="lab" data-config="{&quot;pickers&quot;: [{&quot;label&quot;: &quot;JSON input&quot;, &quot;options&quot;: [&quot;{}&quot;, &quot;{\&quot;nickname\&quot;:null}&quot;, &quot;{\&quot;nickname\&quot;:\&quot;\&quot;}&quot;, &quot;{\&quot;nickname\&quot;:\&quot;gopher\&quot;}&quot;, &quot;{\&quot;nickname\&quot;:42}&quot;]}], &quot;code&quot;: &quot;var u User   // Nickname mo.Option[string] `json:\&quot;nickname\&quot;`\nerr := json.Unmarshal([]byte(`{0}`), &amp;u)&quot;, &quot;out&quot;: {&quot;0&quot;: &quot;u.Nickname = None&quot;, &quot;1&quot;: &quot;u.Nickname = None&quot;, &quot;2&quot;: &quot;u.Nickname = Some(\&quot;\&quot;)&quot;, &quot;3&quot;: &quot;u.Nickname = Some(\&quot;gopher\&quot;)&quot;, &quot;4&quot;: &quot;err = json: cannot unmarshal number into Go struct field User.nickname of type string&quot;}, &quot;warn&quot;: {&quot;1&quot;: &quot;Same result as {}. A missing field and an explicit null both become None, so you can&#x27;t tell them apart.&quot;}}"></figure>
+<h3>What to remember</h3>
+<ul>
+<li><strong>None ⟷ <code>null</code>.</strong> Some(v) is just v.</li>
+<li><strong><code>omitempty</code> does nothing</strong> for an Option. <strong><code>omitzero</code></strong> (Go 1.24+) omits None, but <strong>also omits <code>Some(0)</code> and <code>Some("")</code></strong>, because mo's <code>IsZero()</code> looks inside. Only use it where a zero value can never be real data.</li>
+<li><strong>Missing and <code>null</code> both decode to None.</strong> If your API must tell them apart (e.g. a partial update where <code>null</code> means "clear this field"), Option is not enough.</li>
+<li><strong>Result has a JSON shape too:</strong> <code>{"result": …}</code> or <code>{"error": {"message": …}}</code>. On the way back in, the error is a plain message, so <code>errors.Is</code>/<code>errors.As</code> against your own error types won't match any more.</li>
+</ul>
+
+<h2>Round 2 · JSON</h2>
+<form class="quiz">
+<fieldset data-answer="a" data-why="None marshals as null, and the field stays in the output.">
+<legend><span class="qn">5.</span> What does <code>json.Marshal(User{Nickname: mo.None[string]()})</code> produce with a plain <code>json:&quot;nickname&quot;</code> tag?</legend>
+<label><input type="radio" name="q5" value="a"> <pre>{&quot;nickname&quot;:null}</pre></label>
+<label><input type="radio" name="q5" value="b"> <pre>{}</pre></label>
+<label><input type="radio" name="q5" value="c"> <pre>{&quot;nickname&quot;:&quot;&quot;}</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="omitzero (Go 1.24+) asks the field&#x27;s IsZero(). omitempty never omits a struct, and Option is a struct.">
+<legend><span class="qn">6.</span> Which tag makes a None field disappear from the output?</legend>
+<label><input type="radio" name="q6" value="a"> <pre>json:&quot;nickname&quot;</pre></label>
+<label><input type="radio" name="q6" value="b"> <pre>json:&quot;nickname,omitempty&quot;</pre></label>
+<label><input type="radio" name="q6" value="c"> <pre>json:&quot;nickname,omitzero&quot;</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="mo&#x27;s IsZero() is true for Some of a zero value, so omitzero drops real data. Here an age of 0 vanishes.">
+<legend><span class="qn">7.</span> With <code>omitzero</code> on both fields, what is <code>json.Marshal(Profile{Nickname: mo.Some(&quot;&quot;), Age: mo.Some(0)})</code>?</legend>
+<label><input type="radio" name="q7" value="a"> <pre>{&quot;nickname&quot;:&quot;&quot;,&quot;age&quot;:0}</pre></label>
+<label><input type="radio" name="q7" value="b"> <pre>{}</pre></label>
+<label><input type="radio" name="q7" value="c"> <pre>{&quot;nickname&quot;:null,&quot;age&quot;:null}</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Missing and null both become None. An empty string is a real value: Some(&quot;&quot;).">
+<legend><span class="qn">8.</span> Which two inputs give the same Nickname after json.Unmarshal?</legend>
+<label><input type="radio" name="q8" value="a"> <pre>{}  and  {&quot;nickname&quot;:null}</pre></label>
+<label><input type="radio" name="q8" value="b"> <pre>{&quot;nickname&quot;:null}  and  {&quot;nickname&quot;:&quot;&quot;}</pre></label>
+<label><input type="radio" name="q8" value="c"> <pre>{}  and  {&quot;nickname&quot;:&quot;&quot;}</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Option passes the bytes to encoding/json for T, and a number doesn&#x27;t fit a string, so you get the normal type error.">
+<legend><span class="qn">9.</span> What happens when you unmarshal <code>{&quot;nickname&quot;:42}</code> into an <code>mo.Option[string]</code> field?</legend>
+<label><input type="radio" name="q9" value="a"> json.Unmarshal returns an error</label>
+<label><input type="radio" name="q9" value="b"> Nickname silently becomes None</label>
+<label><input type="radio" name="q9" value="c"> Nickname becomes Some(&quot;42&quot;)</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="c" data-why="Result marshals in a JSON-RPC-like shape: {&quot;result&quot;: value} or {&quot;error&quot;: {&quot;message&quot;: …}}.">
+<legend><span class="qn">10.</span> What does <code>json.Marshal(mo.Err[int](errors.New(&quot;boom&quot;)))</code> produce?</legend>
+<label><input type="radio" name="q10" value="a"> <pre>&quot;boom&quot;</pre></label>
+<label><input type="radio" name="q10" value="b"> <pre>{&quot;result&quot;:null,&quot;error&quot;:&quot;boom&quot;}</pre></label>
+<label><input type="radio" name="q10" value="c"> <pre>{&quot;error&quot;:{&quot;message&quot;:&quot;boom&quot;}}</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Option can only say present or absent. Telling missing from null needs a three-state type, which mo doesn&#x27;t provide.">
+<legend><span class="qn">11.</span> Your API needs "field missing: leave it alone" and "null: clear it" to mean different things. Is mo.Option enough?</legend>
+<label><input type="radio" name="q11" value="a"> No: both decode to None</label>
+<label><input type="radio" name="q11" value="b"> Yes: null decodes to Some(&quot;&quot;)</label>
+<label><input type="radio" name="q11" value="c"> Yes: a missing field returns an error</label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>2 · Databases: Option instead of sql.NullString</h2>
+<p>Option also implements <code>sql.Scanner</code> and <code>driver.Valuer</code>, the two interfaces <code>database/sql</code> uses. So it works as a scan target and as a query argument, and <code>NULL</code> ⟷ None. Step through:</p>
+<figure class="stepper">
+<div class="frame" data-caption="Writing: an Option can be a query argument. <code>Some(\"gopher\")</code> is stored as the string."><span class="mbox some" data-t="Some">"gopher"</span><span class="marrow">db.Exec(…, nick)</span><span class="chip db">'gopher'</span></div>
+<div class="frame" data-caption="<code>None</code> is stored as SQL <code>NULL</code>, with no special code on your side."><span class="mbox none" data-t="None"></span><span class="marrow">db.Exec(…, nick)</span><span class="chip db null">NULL</span></div>
+<div class="frame" data-caption="Reading: scan into <code>&amp;nick</code>, and a stored value comes back as <code>Some</code>."><span class="chip db">'gopher'</span><span class="marrow">rows.Scan(&amp;nick)</span><span class="mbox some" data-t="Some">"gopher"</span></div>
+<div class="frame" data-caption="A <code>NULL</code> comes back as <code>None</code>, so <code>.OrElse</code> gives you the fallback."><span class="chip db null">NULL</span><span class="marrow">rows.Scan(&amp;nick)</span><span class="mbox none" data-t="None"></span><span class="marrow">.OrElse("anonymous")</span><span class="chip">"anonymous"</span></div>
+<div class="frame" data-caption="Without Option, scanning <code>NULL</code> into a plain <code>string</code> is an error. That's the problem Option solves here."><span class="chip db null">NULL</span><span class="marrow">rows.Scan(&amp;s)  // s string</span><span class="mbox err" data-t="error">converting NULL to string is unsupported</span></div>
+</figure>
+<pre>var nick mo.Option[string]
+err := db.QueryRow(`SELECT nickname FROM users WHERE id = ?`, id).Scan(&amp;nick)
+name := nick.OrElse("anonymous")
+
+_, err = db.Exec(`UPDATE users SET nickname = ? WHERE id = ?`, mo.None[string](), id)  // writes NULL</pre>
+<p class="note">Verified against SQLite (modernc.org/sqlite) through <code>database/sql</code>. Other drivers go through the same two interfaces.</p>
+
+<h2>Round 3 · Databases</h2>
+<form class="quiz">
+<fieldset data-answer="c" data-why="Scan needs a pointer (&quot;destination not a pointer&quot;), and a plain string can&#x27;t hold NULL (&quot;converting NULL to string is unsupported&quot;).">
+<legend><span class="qn">12.</span> Which reads a nickname column that may be NULL?</legend>
+<label><input type="radio" name="q12" value="a"> <pre>var nick mo.Option[string]
+err := row.Scan(nick)</pre></label>
+<label><input type="radio" name="q12" value="b"> <pre>var nick string
+err := row.Scan(&amp;nick)</pre></label>
+<label><input type="radio" name="q12" value="c"> <pre>var nick mo.Option[string]
+err := row.Scan(&amp;nick)</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="Option implements driver.Valuer: None becomes NULL, Some(v) becomes v.">
+<legend><span class="qn">13.</span> You insert <code>mo.None[string]()</code> into a TEXT column. What's stored?</legend>
+<label><input type="radio" name="q13" value="a"> NULL</label>
+<label><input type="radio" name="q13" value="b"> an empty string</label>
+<label><input type="radio" name="q13" value="c"> nothing: Exec returns an error</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="NULL scans into None, so OrElse returns its fallback.">
+<legend><span class="qn">14.</span> The row's nickname is NULL. What does <code>nick.OrElse(&quot;anonymous&quot;)</code> return after the scan?</legend>
+<label><input type="radio" name="q14" value="a"> <pre>&quot;anonymous&quot;</pre></label>
+<label><input type="radio" name="q14" value="b"> <pre>&quot;&quot;</pre></label>
+<label><input type="radio" name="q14" value="c"> <pre>&quot;NULL&quot;</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Value unwraps Some into the plain value for the driver. None gives nil, which means NULL.">
+<legend><span class="qn">15.</span> What does <code>mo.Some(&quot;x&quot;).Value()</code> return? (It's what database/sql calls for you.)</legend>
+<label><input type="radio" name="q15" value="a"> <pre>nil, nil</pre></label>
+<label><input type="radio" name="q15" value="b"> <pre>&quot;x&quot;, nil</pre></label>
+<label><input type="radio" name="q15" value="c"> <pre>mo.Some(&quot;x&quot;), nil</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="NULL means absent with no reason: Option. A plain int can&#x27;t hold NULL, and Result is for failures.">
+<legend><span class="qn">16.</span> Your users table has an optional `age` column. Which Go field type fits best?</legend>
+<label><input type="radio" name="q16" value="a"> <pre>Age int</pre></label>
+<label><input type="radio" name="q16" value="b"> <pre>Age mo.Option[int]</pre></label>
+<label><input type="radio" name="q16" value="c"> <pre>Age mo.Result[int]</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+
+<h2>3 · When <em>not</em> to reach for mo here</h2>
+<p>These follow from the facts above. The judgement calls are worth debating on <a href="https://www.reddit.com/r/golang/">r/golang</a>.</p>
+<ul>
+<li><strong>Partial updates that need "missing" ≠ <code>null</code>:</strong> Option merges them. You need a three-state type.</li>
+<li><strong><code>omitzero</code> on a field where 0 or <code>""</code> is real data:</strong> it gets dropped. Use a plain tag and accept <code>null</code>.</li>
+<li><strong>Sending a Result over JSON when the caller needs the error <em>type</em>:</strong> only the message survives.</li>
+<li><strong>Exported APIs:</strong> still <code>(T, error)</code> at the edge (lesson 0002).</li>
+</ul>
+
+<h2>Round 4 · Mixed review</h2>
+<form class="quiz">
+<fieldset data-answer="a" data-why="null decodes to None, and Map never runs on None.">
+<legend><span class="qn">17.</span> After unmarshalling <code>{&quot;nickname&quot;:null}</code>, what is <code>option.Map(strings.ToUpper)(u.Nickname)</code>?</legend>
+<label><input type="radio" name="q17" value="a"> None</label>
+<label><input type="radio" name="q17" value="b"> Some(&quot;&quot;)</label>
+<label><input type="radio" name="q17" value="c"> Some(&quot;NULL&quot;)</label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="a" data-why="The zero Result is Ok(0) (lesson 0002), so it marshals as a result.">
+<legend><span class="qn">18.</span> What does <code>var r mo.Result[int]</code> marshal to?</legend>
+<label><input type="radio" name="q18" value="a"> <pre>{&quot;result&quot;:0}</pre></label>
+<label><input type="radio" name="q18" value="b"> <pre>{&quot;error&quot;:{&quot;message&quot;:&quot;&quot;}}</pre></label>
+<label><input type="radio" name="q18" value="c"> <pre>null</pre></label>
+<div class="fb"></div></fieldset>
+
+<fieldset data-answer="b" data-why="Both rely on &quot;is this the zero value?&quot;. TupleToOption trusts your ok, omitempty never omits an Option, and a plain tag writes 0.">
+<legend><span class="qn">19.</span> Which pair both turn a real zero into "missing"?</legend>
+<label><input type="radio" name="q19" value="a"> <pre>mo.TupleToOption(0, true)  and  omitempty</pre></label>
+<label><input type="radio" name="q19" value="b"> <pre>mo.EmptyableToOption(0)  and  omitzero</pre></label>
+<label><input type="radio" name="q19" value="c"> <pre>mo.Some(0)  and  a plain json tag</pre></label>
+<div class="fb"></div></fieldset>
+</form>
+<p class="score"></p>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> the <code>MarshalJSON</code>, <code>UnmarshalJSON</code>, <code>IsZero</code>, <code>Scan</code> and <code>Value</code> methods in <a href="https://github.com/samber/mo/blob/main/option.go"><code>option.go</code></a>. The comment above <code>MarshalJSON</code> explains the <code>omitempty</code>/<code>omitzero</code> story in the author's words. For the tag itself, see <a href="https://pkg.go.dev/encoding/json#Marshal"><code>encoding/json</code>'s Marshal docs</a>.</p>
+<p class="callout">Anything unclear? Ask your teacher (Claude): "how would I build a three-state type for PATCH?", "Option or sql.NullString?", or tell me about your project and the next lesson will use its real structs.</p>
+</main>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/railway.js"></script>
+<script src="../assets/stepper.js"></script>
+<script src="../assets/lab.js"></script>
+<script src="../assets/fx.js"></script>
+<script src="../assets/code.js"></script>
+</body>
+</html>
