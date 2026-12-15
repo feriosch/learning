@@ -5,7 +5,6 @@ package option0001
 
 import (
 	"github.com/samber/mo"
-	"github.com/samber/mo/option"
 )
 
 type User struct {
@@ -22,19 +21,19 @@ var users = map[int]User{
 // FindUser returns the user, or None if the id is unknown.
 // Hint: a map lookup already gives you (value, ok).
 func FindUser(id int) mo.Option[User] {
-	panic("TODO")
+	return mo.Some(users[id])
 }
 
 // DisplayName returns the user's nickname, "anonymous" if they have none,
 // or "unknown" if the user doesn't exist.
 func DisplayName(id int) string {
-	panic("TODO")
+	return mo.Some(users[id].Nickname.OrElse("anonymous")).OrElse("unknown")
 }
 
 // NicknameLength returns the length of the user's nickname, or None.
 // It must change the type: Option[User] -> Option[string] -> Option[int].
 // Hint: the method .Map can't do this (why?). Use option.FlatMap, then option.Map.
 func NicknameLength(id int) mo.Option[int] {
-	_ = option.Map[string, int] // remove this line once you use the package
-	panic("TODO")
+	nickname := func(u User) mo.Option[string] { return u.Nickname }
+	return mo.Some(users[id]).FlatMap(nickname)
 }
